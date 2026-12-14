@@ -4,7 +4,7 @@
 
 **Nama proyek:** LITTLEBITES  
 **Nama agen:** Littly  
-**Versi dokumen:** 1.0  
+**Versi dokumen:** 1.1  
 **Tanggal:** 10 Desember 2026  
 **Status:** Active Development  
 **Fungsi dokumen:** Single source of truth untuk menjaga arah produk, implementasi, dan pengembangan LITTLEBITES.
@@ -84,6 +84,29 @@ LITTLEBITES berfokus pada kebutuhan berikut:
 4.  **Explainable:** menjelaskan alasan hasil sistem.
 5.  **Traceable:** menyimpan sumber, versi aturan, dan alasan keputusan.
 6.  **Practical:** mudah digunakan orang tua dan dapat didemonstrasikan secara langsung.
+
+## 1.5 Ambisi produk dan jalur penggunaan nyata
+
+LITTLEBITES tidak hanya ditujukan sebagai prototipe tugas kuliah. Tujuan jangka panjangnya adalah menjadi aplikasi pendamping MPASI yang benar-benar dapat digunakan orang tua dan pengasuh di masyarakat.
+
+Sistem harus membantu pengguna:
+
+- Menemukan kandidat pangan berdasarkan usia, tahap perkembangan, dan data yang tersedia.
+- Mencatat makanan yang telah diperkenalkan serta respons setelah konsumsi.
+- Membedakan catatan pengamatan orang tua dari diagnosis medis.
+- Mengidentifikasi pangan yang mengandung alergen yang telah diketahui.
+- Menandai pangan lain yang memiliki hubungan reaktivitas silang berdasarkan bukti klinis yang ditinjau, tanpa membuat larangan otomatis yang tidak didukung.
+- Mempertahankan variasi pangan yang telah tercatat dapat ditoleransi.
+- Menampilkan pangan baru sebagai kandidat yang layak dipertimbangkan hanya setelah pemeriksaan usia, kesiapan, tekstur, pengolahan, dan aturan keselamatan yang tersedia.
+- Menjelaskan alasan setiap kandidat ditampilkan, ditahan, atau memerlukan penilaian tenaga kesehatan.
+
+### Tahapan kesiapan produk
+
+1. **Prototipe pameran akademik:** gunakan data simulasi, jelaskan metode AI, tunjukkan alasan keputusan, dan nyatakan batasan medis.
+2. **Pilot terbatas:** lakukan pengujian usability dan validasi konten bersama dokter anak atau dokter spesialis alergi-imunologi serta tenaga gizi yang kompeten. Gunakan persetujuan pengguna dan tata kelola data yang sesuai.
+3. **Penggunaan masyarakat:** lakukan validasi sistematis, pengujian keamanan, perlindungan data pribadi, audit akses, pemantauan kesalahan, mekanisme pelaporan, dan peninjauan hukum atau regulasi yang relevan sebelum peluncuran publik.
+
+Keberhasilan prototipe pameran tidak boleh disamakan dengan kesiapan klinis atau kesiapan produksi.
 
 ------------------------------------------------------------------------
 
@@ -409,6 +432,28 @@ Jika catatan menunjukkan tanda bahaya seperti kesulitan bernapas, pembengkakan l
 
 Daftar tanda bahaya dan redaksi respons harus ditinjau berdasarkan sumber kesehatan resmi sebelum digunakan.
 
+## 6.6 Data minimum untuk catatan respons pangan
+
+Catatan pengasuh perlu cukup terstruktur agar dapat ditinjau, tetapi tidak boleh diperlakukan sebagai diagnosis. Jika sesuai dengan kebutuhan dan persetujuan pengguna, data yang dapat dicatat meliputi:
+
+- Pangan dan seluruh bahan campuran yang dikonsumsi.
+- Tanggal dan waktu konsumsi.
+- Bentuk, cara pengolahan, dan perkiraan jumlah atau porsi.
+- Waktu mulai gejala setelah konsumsi.
+- Gejala yang diamati, lokasi gejala, durasi, dan apakah gejala berulang.
+- Tindakan yang dilakukan pengasuh dan apakah pertolongan medis dicari.
+- Pangan lain yang telah dikonsumsi dan sebelumnya ditoleransi.
+- Status penilaian tenaga kesehatan, jika ada.
+
+Sistem harus membedakan setidaknya:
+
+- `laporan_pengasuh`: pengamatan yang dimasukkan orang tua atau pengasuh.
+- `dugaan_pemicu`: pangan yang dicurigai berkaitan dengan respons, belum menjadi diagnosis.
+- `diagnosis_terkonfirmasi_tenaga_kesehatan`: diagnosis yang dilaporkan telah ditetapkan tenaga kesehatan. Jika tidak ada proses verifikasi dokumen yang sah, tampilkan sebagai laporan pengguna, bukan fakta yang diverifikasi aplikasi.
+- `belum_dapat_ditentukan`: informasi belum cukup atau saling bertentangan.
+
+Jangan menyimpulkan alergi dari satu catatan ruam atau gejala. Jangan menyarankan orang tua melakukan food challenge atau mencoba ulang pangan yang dicurigai di rumah. Penilaian dan uji provokasi pangan harus mengikuti arahan tenaga kesehatan dan dilakukan dalam pengawasan medis jika diperlukan.
+
 ------------------------------------------------------------------------
 
 # 7. FOOD SEARCH DAN PERSONALIZED RECOMMENDER
@@ -514,6 +559,100 @@ Setiap hasil harus menjelaskan:
 - Riwayat yang memerlukan peninjauan harus memengaruhi eligibility sesuai aturan.
 - Jangan memblokir seluruh kelompok pangan hanya karena satu bahan memiliki catatan respons, kecuali ada aturan atau penilaian yang benar-benar mendukung tindakan tersebut.
 - Kemiripan komposisi nutrisi tidak boleh digunakan untuk menyimpulkan alergi silang.
+
+## 7.6 Medical Allergen Knowledge Base dan reaktivitas silang
+
+LITTLEBITES harus memisahkan kemiripan nutrisi dari hubungan alergen. Keduanya menjawab pertanyaan yang berbeda dan tidak boleh saling menggantikan.
+
+### A. Sumber dan makna data alergen
+
+- Gunakan WHO/IUIS Allergen Nomenclature untuk nomenklatur protein alergen yang diakui secara internasional.
+- Gunakan pedoman klinis dan literatur ilmiah yang relevan untuk menilai apakah hubungan antaralergen memiliki relevansi klinis.
+- Catat sumber, tahun, bagian dokumen, tingkat kepastian, populasi yang dibahas, tanggal tinjauan, dan penanggung jawab peninjauan.
+- WHO/IUIS menyediakan nomenklatur protein alergen. Keberadaan dua protein dalam basis data tersebut tidak dengan sendirinya membuktikan bahwa keduanya menimbulkan reaksi klinis silang pada seorang anak.
+- Hubungan berdasarkan keluarga biologis, nama kategori pangan, atau kemiripan nutrisi tidak cukup untuk menyatakan alergi silang.
+
+### B. Perbedaan dua mesin kemiripan
+
+| Komponen | Input | Tujuan | Tidak boleh digunakan untuk |
+|----------|-------|--------|-----------------------------|
+| Nutrition Similarity | Vektor komposisi nutrisi yang telah dinormalisasi | Menemukan alternatif dengan profil nutrisi yang mirip | Menetapkan alergi atau reaktivitas silang |
+| Allergen Relationship | Identitas alergen/protein, kandungan bahan, hubungan imunologis, bukti klinis, dan sumber | Menandai alergen yang sama atau hubungan yang perlu ditinjau | Menghasilkan diagnosis atau probabilitas alergi individual |
+
+Jangan memakai `similarity_score`, TF-IDF, atau Cosine Similarity nutrisi untuk memblokir pangan atas alasan alergi.
+
+### C. Kategori keputusan yang ditampilkan kepada orang tua
+
+Kategori antarmuka yang disarankan:
+
+| Kategori UI | Makna | Perilaku sistem |
+|-------------|-------|-----------------|
+| `Perlu ditinjau` | Pengasuh melaporkan respons yang mencurigakan setelah pangan tertentu | Tahan pangan yang dicurigai dari rekomendasi coba biasa dan tampilkan arahan penilaian tenaga kesehatan. Jangan otomatis memblokir seluruh kelompok pangan. |
+| `Dibatasi berdasarkan alergen terkonfirmasi` | Terdapat alergi terhadap alergen spesifik yang telah dikonfirmasi secara klinis atau tercatat sebagai diagnosis tenaga kesehatan | Hindari pangan yang mengandung alergen pemicu sesuai bentuk dan arahan klinis yang tercatat. |
+| `Perlu evaluasi hubungan alergen` | Kandidat memiliki hubungan reaktivitas silang yang didukung bukti tetapi relevansi klinis individual belum diketahui | Jangan menyatakan kandidat pasti menyebabkan reaksi. Tampilkan peringatan dan minta penilaian tenaga kesehatan sebelum kandidat tersebut diperlakukan sebagai aman untuk dicoba. |
+| `Tercatat tanpa reaksi` | Pengasuh mencatat tidak ada gejala yang diamati setelah konsumsi | Tampilkan sebagai riwayat pengamatan positif, bukan jaminan keamanan atau diagnosis toleransi. Jangan menghapus riwayat ini hanya karena ada hubungan alergen yang belum terbukti relevan secara klinis. |
+| `Layak dipertimbangkan untuk dicoba` | Belum ada riwayat konsumsi dan kandidat lolos pemeriksaan sistem yang tersedia | Tampilkan sebagai kandidat yang belum pernah dicoba, bukan makanan yang dijamin aman. Sertakan pemeriksaan usia, kesiapan, tekstur, pengolahan, alergen, dan informasi sumber. |
+
+Status internal `BLOCK`, `REVIEW`, `MODIFY`, dan `PASS` tetap digunakan untuk eligibility. Status `PASS` tidak berarti aman secara medis.
+
+### D. Aturan keputusan klinis yang wajib dipertahankan
+
+1. Laporan gejala dari pengasuh adalah sinyal untuk peninjauan, bukan diagnosis alergi.
+2. Jika hanya ada dugaan reaksi terhadap pangan A, sistem boleh menahan pangan A dari rekomendasi coba biasa sambil menyarankan penilaian tenaga kesehatan.
+3. Sistem tidak boleh otomatis menahan semua pangan yang satu kategori dengan A, misalnya semua pangan yang namanya diawali kata "ikan".
+4. Kandidat yang memiliki alergen pemicu yang sama harus diperiksa berdasarkan komposisi bahan dan sumber alergen yang terverifikasi.
+5. Kandidat yang berhubungan melalui reaktivitas silang hanya boleh diberi status peninjauan sesuai kekuatan bukti dan konteks klinis. Jangan mengubah hubungan biologis atau hasil uji sensitisasi menjadi kepastian reaksi klinis.
+6. Pangan lain yang telah ditoleransi tidak boleh otomatis dihapus dari pola makan hanya karena berhubungan dengan alergen tertentu. Ikuti pedoman klinis dan riwayat toleransi yang relevan.
+7. Pangan baru tidak boleh ditunda secara menyeluruh hanya karena satu pangan dicurigai sebagai pemicu. Pemeriksaan harus spesifik terhadap alergen dan kondisi bayi.
+8. Jika terdapat tanda bahaya, hentikan rekomendasi biasa dan tampilkan arahan pertolongan medis darurat.
+9. Jangan menyarankan uji coba ulang atau oral food challenge mandiri di rumah.
+10. Jika sumber atau hubungan alergen tidak cukup kuat, tampilkan `belum dapat ditentukan` dan jangan membuat aturan blokir baru.
+
+### E. Metadata minimum hubungan alergen
+
+Sebelum hubungan alergen dapat digunakan sebagai aturan executable, data harus memiliki:
+
+- ID alergen dan nama protein sesuai nomenklatur yang tersedia.
+- Pangan sumber dan bahan/ingredient yang mengandung alergen.
+- Jenis hubungan, misalnya alergen yang sama, homolog protein, atau hubungan yang dilaporkan dalam literatur.
+- Bukti reaktivitas imunologis dan bukti relevansi klinis secara terpisah jika tersedia.
+- Populasi atau konteks klinis yang menjadi dasar bukti.
+- Kekuatan atau kepastian bukti.
+- Sumber publikasi, tahun, DOI/URL, dan bagian yang relevan.
+- Status peninjauan ahli, tanggal tinjauan, dan versi aturan.
+- Batasan penerapan dan alasan hubungan tidak boleh digeneralisasi.
+
+Struktur tabel atau modul baru tidak boleh dibuat sebelum audit `models.py`, database, dan relasi yang sudah ada. Gunakan struktur yang tersedia jika sudah memadai.
+
+## 7.7 Dasar klinis untuk klasifikasi dan pengenalan pangan
+
+- Diagnosis alergi IgE-mediated dimulai dari riwayat klinis terarah dan dapat didukung pemeriksaan Skin Prick Test (SPT) dan serum specific IgE (sIgE). Oral Food Challenge yang diawasi tenaga medis menjadi prosedur rujukan untuk mengonfirmasi atau menyingkirkan diagnosis pada kasus yang memerlukan.
+- Hasil tes sensitisasi tidak boleh ditafsirkan sendiri sebagai bukti bahwa anak pasti mengalami alergi klinis.
+- Pangan yang telah ditoleransi perlu dipertahankan sesuai arahan klinis. Jangan membuat diet eliminasi luas yang tidak memiliki dasar karena dapat mengurangi keragaman dan kecukupan nutrisi.
+- Pedoman ASCIA 2026 menyarankan satu alergen baru pada satu waktu makan agar pemicu lebih mudah dikenali, serta pengenalan alergen umum lain sesuai kesiapan bayi dan panduan. Pedoman ini merupakan referensi internasional dan perlu diselaraskan dengan pedoman Indonesia serta penilaian tenaga kesehatan.
+- Jangan menunda seluruh alergen umum hanya karena terdapat dugaan atau alergi terhadap satu pangan. Penilaian harus spesifik terhadap pemicu dan kondisi bayi.
+- Aturan pengenalan alergen, bentuk makanan, dan frekuensi konsumsi harus memiliki sumber dan tinjauan medis sebelum diaktifkan.
+
+Referensi klinis tambahan yang harus dimasukkan ke pengelolaan Knowledge Base:
+
+1. EAACI, *Guidelines on the Diagnosis of IgE-Mediated Food Allergy* (2023), DOI: 10.1111/all.15902.
+2. EAACI, *Guidelines on the Management of IgE-Mediated Food Allergy* (2024), DOI: 10.1111/all.16345.
+3. ASCIA, *Guideline: Infant Feeding for Food Allergy Prevention* (2026).
+4. WHO/IUIS Allergen Nomenclature Database, https://www.allergen.org/.
+
+Periksa kembali versi dokumen, pembaruan, dan relevansi untuk konteks Indonesia sebelum mengubah isi sumber menjadi aturan executable.
+
+## 7.8 Pemisahan status data dan status rekomendasi
+
+Jangan menyimpan semua makna dalam satu field `safety_status`. Pisahkan secara konseptual:
+
+- `exposure_status`: belum pernah dicoba, pernah dicoba, atau riwayat tidak lengkap.
+- `observed_response_status`: tercatat tanpa reaksi, respons belum jelas, atau perlu ditinjau.
+- `clinical_diagnosis_status`: tidak diketahui, dugaan dari pengasuh, atau diagnosis tenaga kesehatan yang dilaporkan/terverifikasi sesuai mekanisme aplikasi.
+- `allergen_relationship_status`: tidak diketahui, alergen yang sama, hubungan yang perlu ditinjau, atau hubungan yang tidak relevan berdasarkan bukti yang tersedia.
+- `recommendation_eligibility`: BLOCK, REVIEW, MODIFY, atau PASS.
+
+Nama field final harus mengikuti audit model dan database aktual. Pemisahan ini adalah prinsip domain, bukan perintah untuk langsung membuat kolom atau tabel baru.
 
 ------------------------------------------------------------------------
 
@@ -935,6 +1074,16 @@ Alur:
 
 Gunakan data simulasi untuk demonstrasi. Jangan memperlihatkan identitas atau riwayat kesehatan keluarga sungguhan.
 
+## Demo E: Riwayat, alergen, dan tiga kategori rekomendasi
+
+Gunakan data simulasi yang memperlihatkan tiga keadaan berbeda:
+
+1. Pangan A memiliki catatan respons yang perlu ditinjau. Sistem menahan pangan A dari rekomendasi coba biasa dan menjelaskan bahwa catatan tersebut belum merupakan diagnosis alergi.
+2. Pangan B memiliki riwayat pengamatan tanpa reaksi. Sistem menampilkannya sebagai `Tercatat tanpa reaksi`, bukan sebagai jaminan aman.
+3. Pangan C belum pernah dicoba. Jika lolos pemeriksaan usia, kesiapan, tekstur, pengolahan, dan aturan yang tersedia, sistem menampilkannya sebagai `Layak dipertimbangkan untuk dicoba`.
+
+Jika ada kandidat yang mengandung alergen yang sama dengan pemicu terkonfirmasi, sistem menahannya sesuai aturan. Jika hanya terdapat hubungan reaktivitas silang yang belum jelas secara klinis, sistem menampilkan status peninjauan, bukan larangan universal. Jelaskan bahwa kemiripan nutrisi tidak digunakan untuk menetapkan alergi.
+
 ------------------------------------------------------------------------
 
 # 17. ROADMAP PENGEMBANGAN RESMI
@@ -950,6 +1099,7 @@ Prioritas pertama.
 - Finalisasi evaluator Rule-Based Engine.
 - Finalisasi Safety Validator.
 - Audit agregasi riwayat pangan.
+- Pisahkan laporan pengasuh, dugaan pemicu, dan diagnosis tenaga kesehatan yang dilaporkan.
 - Uji prioritas tanda bahaya.
 - Pastikan status tidak pasti tidak dianggap aman.
 
@@ -961,6 +1111,8 @@ Prioritas pertama.
 - Audit `personalized_recommender.py`.
 - Pisahkan relevansi pencarian dan kemiripan nutrisi.
 - Validasi eligibility filtering.
+- Rancang pemetaan alergen dan hubungan reaktivitas silang berbasis sumber klinis yang ditinjau.
+- Pisahkan allergen relationship dari nutrition similarity.
 - Validasi ranking.
 - Pastikan alasan hasil dapat dijelaskan.
 - Uji kasus pangan baru dan pangan yang sudah tercatat.
@@ -1021,11 +1173,26 @@ Dikerjakan setelah fondasi rekomendasi stabil.
 - Recommendation Evaluation.
 - RAG Evaluation.
 - Usability Testing.
+- Tinjauan dokter anak/spesialis alergi-imunologi dan tenaga gizi untuk konten serta aturan yang menyentuh keselamatan pangan.
 - Dokumentasi arsitektur.
 - Dokumentasi hasil pengujian.
 - Persiapan demo.
 
 **Definition of Done:** fitur utama terintegrasi, hasil uji terdokumentasi, dan demo menggunakan data simulasi.
+
+## 17.1 Gerbang sebelum penggunaan masyarakat
+
+LITTLEBITES tidak boleh dipromosikan sebagai aplikasi yang dapat menentukan alergi atau menjamin makanan aman. Sebelum pilot atau peluncuran publik, minimal harus tersedia:
+
+- Tinjauan klinis oleh tenaga kesehatan yang kompeten terhadap alur gejala, tanda bahaya, alergen, dan redaksi rekomendasi.
+- Validasi sumber serta hubungan alergen. Setiap aturan aktif harus memiliki bukti, batasan, dan tanggal tinjauan.
+- Pengujian keselamatan pada skenario normal, tidak pasti, dugaan reaksi, alergi terkonfirmasi, pangan yang sudah ditoleransi, dan tanda bahaya.
+- Perlindungan data pribadi anak dan pengasuh, persetujuan yang sesuai, pembatasan akses, serta kebijakan retensi data.
+- Pengujian keamanan aplikasi, pencadangan, pemulihan, pemantauan error, dan prosedur penanganan insiden.
+- Uji usability bersama orang tua/pengasuh dari kelompok pengguna yang relevan.
+- Peninjauan hukum dan regulasi yang berlaku sebelum klaim atau distribusi publik.
+
+Untuk pameran kampus, gunakan data sintetis dan jelaskan bahwa prototipe belum tervalidasi untuk keputusan klinis.
 
 ------------------------------------------------------------------------
 
@@ -1077,6 +1244,7 @@ Gunakan bagian ini untuk mencatat perubahan arah dan status yang telah diverifik
 | Tanggal          | Perubahan                                                                                                  | Bukti/status                                                         |
 |------------------|------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------|
 | 10 Desember 2026 | Master Reference v1.0 disusun dari rancangan LITTLEBITES 2.0 dan konteks pengembangan yang telah dibagikan | Baseline awal; perlu diperbarui berdasarkan audit repository terbaru |
+| 14 Desember 2026 | Master Reference v1.1 memperjelas tujuan penggunaan masyarakat, pemisahan kemiripan nutrisi dan hubungan alergen, kategori rekomendasi, serta gerbang validasi klinis dan privasi | Penambahan arah produk yang disetujui pengguna; implementasi tetap mengikuti audit kode dan roadmap |
 
 Setiap kali fase selesai, catat:
 
