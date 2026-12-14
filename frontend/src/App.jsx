@@ -181,9 +181,14 @@ function getFoodEmoji(name = '') {
   const value = name.toLowerCase()
 
   if (value.includes('ikan')) return '🐟'
+  if (value.includes('telur')) return '🥚'
+  if (value.includes('kacang')) return '🫘'
+  if (value.includes('beras')) return '🍚'
+  if (value.includes('jagung')) return '🌽'
+  if (value.includes('jeruk')) return '🍊'
+  if (value.includes('ubi')) return '🍠'
   if (value.includes('ayam')) return '🍗'
   if (value.includes('daging')) return '🥩'
-  if (value.includes('telur')) return '🥚'
   if (value.includes('apel')) return '🍎'
   if (value.includes('pisang')) return '🍌'
   if (value.includes('pepaya')) return '🍈'
@@ -440,7 +445,20 @@ function ParentDashboard({ user, onLogout }) {
     return () => controller.abort()
   }, [selectedBabyId, searchTerm, requestKey])
 
+  function resetFoodDraft() {
+    if ((introductionNotes || introductionDate) &&
+        !window.confirm('Catatan MPASI belum disimpan. Buang isian dan lanjutkan?')) {
+      return false
+    }
+    setSelectedFoodId('')
+    setIntroductionDate('')
+    setIntroductionNotes('')
+    setIntroductionMessage('')
+    return true
+  }
+
   function selectBaby(id) {
+    if (String(id) !== String(selectedBabyId) && !resetFoodDraft()) return
     setSelectedBabyId(id)
     setQuery('')
     if (id !== selectedBabyId) {
@@ -719,7 +737,13 @@ function ParentDashboard({ user, onLogout }) {
       selected={selectedBabyId}
       onSelect={selectBaby}
       result={result}
-      search={activePage === 'pencarian'}
+      emoji={getFoodEmoji}
+      onJournal={id => {
+        if (String(id) !== selectedFoodId && !resetFoodDraft()) return
+        setSelectedFoodId(String(id))
+        navigate('catatan')
+        window.scrollTo(0, 0)
+      }}
       query={searchTerm}
       onSearch={value => {
         setQuery(value)
@@ -973,9 +997,9 @@ function ParentDashboard({ user, onLogout }) {
 
                         <button
                           className="lb-button lb-button-light"
-                          onClick={() => navigate('profil')}
+                          onClick={() => navigate(activeBaby ? 'pencarian' : 'profil')}
                         >
-                          Lihat profil
+                          {activeBaby ? 'Cari kandidat' : 'Lihat profil'}
                           <ArrowRight size={16} />
                         </button>
 
@@ -1559,10 +1583,10 @@ function ParentDashboard({ user, onLogout }) {
 
                     <>
 
-                      {activeBaby && personalList}
-                      <details className="lb-reference-library">
-                        <summary>Referensi komposisi Bapanas · Semua bahan, tanpa filter usia</summary>
-                        <p>Untuk membaca data komposisi saja. Daftar ini tidak menilai kecocokan untuk bayi.</p>
+                      <div className="lb-library-link">
+                        <span>Semua bahan Bapanas ditampilkan tanpa filter usia.</span>
+                        <button className="lb-text-button" onClick={() => navigate('pencarian')}>Periksa sajian untuk si Kecil <ArrowRight size={15}/></button>
+                      </div>
                       <section className="lb-food-search-panel">
 
                         <div>
@@ -1695,7 +1719,6 @@ function ParentDashboard({ user, onLogout }) {
 
                       )}
 
-                      </details>
                     </>
 
                   )}
@@ -2336,8 +2359,8 @@ function ParentDashboard({ user, onLogout }) {
 
                   <PageHeading
                     eyebrow="FOOD DISCOVERY"
-                    title="Pangan untuk dipelajari"
-                    description="Lihat contoh bulan ini atau cari bahan berdasarkan nama dan kelompoknya."
+                    title="Cari kandidat pangan."
+                    description="Pilih profil, cari bahan, lalu periksa cara menyajikannya untuk si Kecil."
                   />
 
 

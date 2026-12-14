@@ -6,7 +6,7 @@
   color: #264a37;
   border-radius: 16px;
   padding: 18px;
-  font-size: 15px;
+  font-size: 13px;
   line-height: 1.55;
   margin-bottom: 18px;
 }
@@ -22,15 +22,13 @@
 .lb-discovery p, .lb-feedback, .lb-reference-library > p {
   margin: 8px 0 14px;
   line-height: 1.6;
-  font-size: 15px;
+  font-size: 13px;
   color: #475c53;
 }
 .lb-discovery .lb-notice p { color: inherit; margin: 4px 0; }
 .lb-discovery article span { font-size: 13px; font-weight: 600; color: #516852; }
 .lb-discovery article.warning span { color: #973526; }
-.lb-discovery .lb-text-button { font-size: 14px; color: #365d43; }
-.lb-reference-library { margin: 24px 0; }
-.lb-reference-library summary { cursor: pointer; font-size: 16px; font-weight: 600; }
+.lb-discovery .lb-text-button { font-size: 13px; color: #365d43; }
 .lb-discovery .lb-candidate-input-row { display: flex; flex-wrap: wrap; }
 .lb-discovery .lb-search-field { flex: 1 1 220px; min-width: 0; }
 .lb-discovery h2, .lb-notice { overflow-wrap: anywhere; }
@@ -44,59 +42,22 @@
   color: var(--lb-green-deep);
 }
 .lb-stage h2 { margin-top: 6px; }
-.lb-discovery a { font-size: 14px; color: #365d43; text-decoration: underline; }
-.lb-precautions { border-bottom: 1px solid var(--lb-border); padding-bottom: 20px; }
-.lb-precautions summary, .lb-serving summary {
-  cursor: pointer;
-  font-weight: 650;
-  color: #305740;
-  padding: 12px 0;
-}
-.lb-precautions form { display: grid; gap: 14px; max-width: 640px; }
-.lb-discovery select {
-  color: #264a37;
-  width: 100%;
-  border: 1px solid #a3b9ad;
-  border-radius: 10px;
-  padding: 10px 6px;
-  font: inherit;
-  background: white;
-}
-.lb-serving { margin-top: 12px; border-top: 1px solid var(--lb-border); }
-.lb-serving fieldset {
-  display: grid;
-  gap: 14px;
-  padding: 0;
-  margin: 12px 0;
-  border: 0;
-  min-width: 0;
-  font-size: 14px;
-  line-height: 1.5;
-}
-.lb-serving fieldset p { margin: 0; font-size: inherit; }
-.lb-serving label { display: flex; gap: 9px; align-items: flex-start; min-width: 0; }
-.lb-serving label.lb-form-group { flex-direction: column; margin: 0; }
-.lb-serving .lb-yes-no { flex-wrap: wrap; align-items: center; justify-content: space-between; }
-.lb-serving .lb-yes-no select { width: auto; }
-.lb-serving input[type="checkbox"] { width: 18px; height: 18px; flex-shrink: 0; accent-color: #305740; }
-.lb-serving legend { margin-bottom: 10px; font-weight: 650; }
-.lb-ingredients { display: grid; gap: 10px; max-height: 168px; overflow: auto; }
-.lb-sources { display: flex; gap: 6px 16px; margin-top: 10px; flex-wrap: wrap; }
+.lb-discovery a { font-size: 13px; color: #365d43; text-decoration: underline; }
 .lb-discovery .lb-sources a { color: inherit; font-size: 13px; }
 .lb-shortlist { margin-bottom: 18px; }
 .lb-shortlist ol { padding-left: 20px; line-height: 1.75; }
 .lb-shortlist a { font-weight: 700; }
 .lb-discovery .lb-candidate-card { scroll-margin-top: 90px; }
 .lb-proteins { margin-top: 12px; padding: 12px; border-radius: 12px; background: #f4f7f2; overflow-wrap: anywhere; }
-.lb-proteins summary { cursor: pointer; font-size: 14px; font-weight: 650; color: #305740; }
-.lb-proteins ul { padding-left: 18px; font-size: 14px; line-height: 1.65; }
+.lb-proteins summary { cursor: pointer; font-size: 13px; font-weight: 650; color: #305740; }
+.lb-proteins ul { padding-left: 18px; font-size: 13px; line-height: 1.65; }
 .lb-proteins a { font-weight: 700; }
 .lb-progress-panel { margin: 18px 0; color: #254835; }
 .lb-progress-panel h2 { margin: 6px 0; font-size: 22px; }
 .lb-progress-panel h3 { font-size: 16px; margin: 20px 0 12px; }
-.lb-progress-panel p { font-size: 14px; line-height: 1.6; margin: 10px 0; }
+.lb-progress-panel p { font-size: 13px; line-height: 1.6; margin: 10px 0; }
 .lb-counts { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(145px,100%),1fr)); gap: 10px; }
-.lb-counts div { padding: 14px; background: #eef5ed; border-radius: 14px; font-size: 14px; }
+.lb-counts div { padding: 14px; background: #eef5ed; border-radius: 14px; font-size: 13px; }
 .lb-counts div:nth-child(2) { background: #fff1df; color: #75421a; }
 .lb-counts strong { display: block; font-size: 26px; margin-bottom: 4px; }
 .lb-month { display: flex; align-items: center; gap: 10px; font-size: 13px; margin: 6px 0; }
@@ -109,3 +70,78 @@
 .lb-steps summary { cursor: pointer; font-weight: 650; }
 .lb-steps ol { padding-left: 18px; margin: 10px 0; font-size: 13px; }
 .lb-steps a { display: block; }
+.lb-discovery h2,.lb-progress-panel h2,.lb-chat-content .chat-header h2 {
+  font-family: "Fraunces",serif; font-weight: 600; color: var(--lb-green-dark);
+}
+.lb-discovery h2 { margin: 6px 0; }
+.lb-discovery .lb-candidate-search-panel { margin: 0; padding: clamp(16px, 2vw, 27px); }
+.lb-discovery .lb-search-panel-copy h2 { font-size: 25px; margin-bottom: 18px; }
+.lb-find { display:grid; grid-template-columns: minmax(155px, 26%) 1fr; gap:14px; align-items:end }
+.lb-find .lb-form-group { margin:0 }
+.lb-find .lb-candidate-input-row { flex-wrap:nowrap }
+.lb-find .lb-candidate-input-row .lb-search-field { flex:1; min-width:0; background:white }
+.lb-find .lb-button,.lb-find .lb-search-field,.lb-find select { height:46px; font-size:13px }
+.lb-find .lb-search-field input { min-width:0; font-size:13px }
+.lb-find .lb-text-button { font-size:12px }
+.lb-examples,.lb-library-link,.lb-pair,.lb-wizard-nav,.lb-wizard-head {
+  display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between
+}
+.lb-library-link { font-size:13px; color:var(--lb-green-dark); margin-bottom:20px }
+.lb-examples { justify-content:flex-start; margin-top:15px; color:var(--lb-green-dark); font-size:12px; gap:7px }
+.lb-examples button,.lb-wizard-head button { background:white; color:var(--lb-green-dark); border:1px solid var(--lb-border-dark); padding:6px 14px; border-radius:30px; font-weight:600 }
+.lb-examples button:hover { background:var(--lb-green); color:white }
+.lb-tools { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:start }
+.lb-tools details,.lb-log { min-width:0; background:white; border-radius:var(--lb-radius-md); border:1px solid var(--lb-border); padding:0 16px; font-size:13px }
+.lb-discovery :is(.lb-tools,.lb-proteins,.lb-log) summary {
+  display:flex; align-items:center; gap:9px; padding:14px 0; font-size:13px; color:var(--lb-green-dark); cursor:pointer; font-weight:650
+}
+.lb-discovery :is(.lb-tools,.lb-proteins,.lb-log) summary::after { content:'+'; margin-left:auto; font-size:16px }
+.lb-discovery :is(.lb-tools,.lb-proteins,.lb-log) details[open]>summary::after,
+.lb-discovery details[open]:is(.lb-proteins,.lb-log)>summary::after { content:'−' }
+.lb-discovery :is(.lb-tools,.lb-log,.lb-proteins) details[open],.lb-discovery details[open]:is(.lb-proteins,.lb-log) { padding-bottom:16px }
+.lb-precautions form { margin-top:12px; display:grid; gap:12px }
+.lb-precautions select,.lb-serving select { margin-top:6px; min-width:0; width:100%; text-overflow:ellipsis; font-size:13px }
+.lb-discovery .lb-candidate-grid { align-items:start; gap:16px }
+.lb-discovery .lb-candidate-card { padding:20px; border-radius:var(--lb-radius-lg); box-shadow:var(--lb-shadow); }
+.lb-discovery .lb-candidate-top { margin-bottom:12px }
+.lb-discovery .lb-candidate-title h3 { font:600 20px "Fraunces",serif; color:var(--lb-ink); margin:0 0 3px }
+.lb-discovery .lb-candidate-title span { font-size:12px; color:#627266; font-weight:500; text-transform:capitalize }
+.lb-food-actions .lb-proteins { background:transparent; padding:0; margin:0; border-bottom:1px solid var(--lb-border); border-radius:0 }
+.lb-discovery .lb-button { font-size:13px }
+.lb-pair { margin-top:12px }
+.lb-pair .lb-text-button { font-size:12px; display:inline-flex; gap:5px; align-items:center }
+.lb-discovery .lb-notice { font-size:13px; padding:14px }
+.lb-discovery .lb-success,.lb-discovery .lb-caution { padding:12px; border-radius:12px; font-weight:650; background:var(--lb-green-soft) }
+.lb-discovery .lb-caution { background:var(--lb-orange-soft); color:#794322 }
+body:has(.lb-serving[open]) { overflow:hidden }
+dialog.lb-serving { width:min(520px,94vw); max-height:90dvh; overflow:auto; overscroll-behavior:contain; margin:auto; padding:0 24px; border:0; border-radius:var(--lb-radius-xl); background:white; color:var(--lb-ink); font:14px/1.55 "DM Sans",sans-serif; box-shadow:var(--lb-shadow-hover) }
+.lb-serving::backdrop { background:rgba(29,49,36,.43); backdrop-filter:blur(3px) }
+.lb-wizard-head,.lb-wizard-nav { position:sticky; z-index:1; background:white; padding:16px 0; flex-wrap:nowrap }
+.lb-wizard-head { top:0; border-bottom:1px solid var(--lb-border); margin-bottom:12px }
+.lb-wizard-head button { display:grid; place-items:center; padding:8px }
+.lb-wizard-nav { bottom:0; border-top:1px solid var(--lb-border); margin-top:14px }
+.lb-wizard-nav button:last-child { margin-left:auto }
+.lb-serving progress { display:block; width:100%; height:7px; accent-color:var(--lb-green); margin:0 0 16px }
+.lb-page-check,.lb-choice { min-width:0; border:0; padding:0; margin:0 }
+.lb-choice { display:grid; grid-template-columns:1fr 1fr 1.3fr; gap:6px; margin:16px 0 }
+.lb-choice legend { font-size:14px; font-weight:600; margin-bottom:8px }
+.lb-choice label { display:flex; align-items:center; justify-content:center; gap:5px; cursor:pointer; font-size:13px; border:1px solid var(--lb-border-dark); border-radius:11px; min-height:44px }
+.lb-serving input { accent-color:var(--lb-green) }
+.lb-choice label:has(:checked) { color:var(--lb-green-deep); background:var(--lb-green-soft); border-color:var(--lb-green); font-weight:700 }
+.lb-ingredients { display:grid; grid-template-columns:1fr 1fr; gap:10px; max-height:180px; overflow:auto }
+.lb-ingredients label { display:flex; align-items:center; gap:8px }
+.lb-progress-panel .lb-counts div:nth-child(3) { background:var(--lb-lavender-soft) }
+.lb-progress-panel .lb-counts div:nth-child(4) { background:var(--lb-peach-soft) }
+.lb-progress-panel .lb-counts strong { font:600 28px "Fraunces",serif }
+.lb-chat-content .littlebites-chat { font-family:inherit }
+@media(max-width:800px){
+  .lb-find,.lb-tools,.lb-discovery .lb-candidate-grid { grid-template-columns:1fr }
+  .lb-find .lb-candidate-input-row { flex-wrap:wrap }
+  .lb-find .lb-text-button { flex-basis:100% }
+  .lb-discovery .lb-candidate-card { padding:16px }
+  .lb-discovery .lb-search-panel-copy h2 { font-size:21px }
+  dialog.lb-serving { padding:0 16px }
+  .lb-choice label { font-size:12px }
+  .lb-serving .lb-button { padding:0 11px }
+  .lb-serving .lb-form-group select,.lb-find input,.lb-find select { font-size:16px }
+}

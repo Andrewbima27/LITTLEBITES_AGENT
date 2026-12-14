@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CircleAlert, Search, BookOpen } from 'lucide-react'
+import { CircleAlert, Search, BookOpen, ShieldCheck, ArrowRight, History, Leaf } from 'lucide-react'
 import ServingCheck, { Precautions } from './ServingCheck'
 import './Discovery.css'
 
@@ -21,6 +21,7 @@ export function ProfileNotice({ baby, result, onRetry }) {
   const { age_assessment: age, safety_assessment: safety, message } = result.data
   const urgent = safety?.emergency_alert
   const held = urgent || !age.can_continue
+  if (!held) return null
   return (
     <section className={`lb-notice ${urgent ? 'urgent' : held ? 'hold' : ''}`}
       role={held ? 'alert' : 'status'}>
@@ -39,7 +40,7 @@ export function ProfileNotice({ baby, result, onRetry }) {
   )
 }
 
-export default function Discovery({ profiles, selected, onSelect, result, search, query, onSearch, onDetails, foods, request, onChanged }) {
+export default function Discovery({ profiles, selected, onSelect, result, emoji, onJournal, query, onSearch, onDetails, foods, request, onChanged }) {
   const [draft, setDraft] = useState(query)
   const data = result?.data
   const canExplore = data?.age_assessment.can_continue && !data.safety_assessment
@@ -47,44 +48,56 @@ export default function Discovery({ profiles, selected, onSelect, result, search
   const recorded = data?.recorded_foods || []
   const items = data?.candidates || []
   return (
-    <section className="lb-discovery lb-panel">
+    <section className="lb-discovery">
+      <div className="lb-candidate-search-panel">
+      <div className="lb-search-panel-copy">
+        <span className="lb-eyebrow">PENCARIAN PERSONAL</span>
+        <h2>{canExplore ? 'Apa yang ingin Bunda cari?' : 'Pilih profil si Kecil'}</h2>
+      </div>
+      <div className="lb-find">
       <div className="lb-form-group">
         <label htmlFor="candidateBaby">Profil bayi</label>
         <select id="candidateBaby" value={selected} onChange={e => onSelect(e.target.value)}>
           {profiles.map(baby => <option key={baby.baby_id} value={baby.baby_id}>{baby.nickname}</option>)}
         </select>
       </div>
-      {search && canExplore && (
+      {canExplore && (
         <form className="lb-candidate-input-row" onSubmit={event => {
           event.preventDefault()
           onSearch(draft.trim())
         }}>
           <div className="lb-search-field">
             <Search size={18} />
-            <input aria-label="Cari kandidat pangan" type="search" placeholder="Contoh: ikan, bayam, buah"
+            <input aria-label="Cari kandidat pangan" type="search" placeholder="Cari bahan, misalnya telur atau bayam"
               value={draft} onChange={event => setDraft(event.target.value)} />
           </div>
-          <button type="submit" className="lb-button lb-button-primary">Cari</button>
+          <button type="submit" className="lb-button lb-button-primary"><Search size={16}/>Cari</button>
           {query && <button type="button" className="lb-text-button" onClick={() => {
             setDraft('')
             onSearch('')
           }}>Contoh bulan ini</button>}
         </form>
       )}
+      </div>
+      {canExplore && <div className="lb-examples">
+        <span>Coba cari</span>
+        {['Telur', 'Ikan', 'Bayam', 'Buah'].map(word => <button key={word}
+          onClick={() => { setDraft(word); onSearch(word) }}>{word}</button>)}
+      </div>}
+      </div>
       {canExplore && <>
-        {guidance && (
-          <section className="lb-stage">
-            <span className="lb-eyebrow">PANDUAN UMUM WHO</span>
-            <h2>Tekstur dan frekuensi makan</h2>
+        <div className="lb-tools">
+          {guidance && <details>
+            <summary><BookOpen size={17}/>Panduan WHO · {data.baby_name}, {data.age_days} hari</summary>
             <p>{guidance.texture} {guidance.frequency}</p>
             <p>{guidance.precaution}</p>
             <a href={guidance.source} target="_blank" rel="noreferrer">WHO · Complementary feeding</a>
-          </section>
-        )}
-        {data.precautions && <Precautions data={data} foods={foods} request={request} onChanged={onChanged} />}
+          </details>}
+          {data.precautions && <Precautions data={data} foods={foods} request={request} onChanged={onChanged} />}
+        </div>
         {recorded.length > 0 && (
-          <section>
-            <h2>Sudah tercatat</h2>
+          <details className="lb-log" open={Boolean(query || recorded.some(row => row.requires_review))}>
+            <summary><History size={17}/>Sudah tercatat · {recorded.length} bahan</summary>
             <p>Respons yang diamati pengasuh tidak menetapkan diagnosis alergi.</p>
             <div className="lb-candidate-grid">
               {recorded.map(row => (
@@ -99,23 +112,15 @@ export default function Discovery({ profiles, selected, onSelect, result, search
                 </article>
               ))}
             </div>
-          </section>
+          </details>
         )}
         <section>
-          <h2>{query ? `Hasil untuk “${query}”` : 'Contoh bulan ini'}</h2>
-          <p role="status">{data.message}</p>
+          <span className="lb-eyebrow">{query ? 'HASIL PENCARIAN' : 'INSPIRASI BULAN INI'}</span>
+          <h2 aria-live="polite">{query ? 'Hasil untuk “' + query + '”' : 'Bahan baru untuk ' + data.baby_name}</h2>
+          {!items.length && <p role="status">{data.message} {query && 'Coba nama lain atau kembali ke contoh bulan ini.'}</p>}
           {items.length > 0 && <>
-            <div className="lb-notice hold">
-              <CircleAlert size={21} />
-              <div>
-                <strong>{items.length} bahan baru · Periksa setiap sajian sebelum mempertimbangkannya</strong>
-                <p>{items[0].safety_message}</p>
-                <p>Skor gizi tidak memprediksi alergi. Hubungan antarprotein dalam katalog belum diverifikasi ahli.</p>
-                <div className="lb-sources">{Object.entries(data.sources || {}).map(([label, url]) =>
-                  <a href={url} key={label} rel="noreferrer" target="_blank">{label}</a>)}</div>
-              </div>
-            </div>
-            <CandidateList key={result.key} data={data} foods={foods} request={request}
+            <p>{!query && 'Contoh bergilir untuk variasi, tanpa batas usia khusus per bahan. '}Pilih <b>Periksa sajian</b> untuk menilai satu bahan. Hasil tidak menjamin bebas reaksi.</p>
+            <CandidateList emoji={emoji} onJournal={onJournal} key={result.key} data={data} foods={foods} request={request}
               onChanged={onChanged} onDetails={onDetails} />
           </>}
         </section>
@@ -124,7 +129,7 @@ export default function Discovery({ profiles, selected, onSelect, result, search
   )
 }
 
-function CandidateList({ data, foods, request, onChanged, onDetails }) {
+function CandidateList({ emoji, onJournal, data, foods, request, onChanged, onDetails }) {
   const [results, setResults] = useState({})
   const items = data.candidates
   const score = row => row.nutrition_references?.[0]?.similarity ?? 0
@@ -150,9 +155,10 @@ function CandidateList({ data, foods, request, onChanged, onDetails }) {
     <div className="lb-candidate-grid">
       {items.map(item => (
         <article id={`food-${item.food_id}`} className="lb-candidate-card" key={item.food_id}>
-          <span>{item.category}</span>
-          <h3>{item.food_name}</h3>
-          <p>{item.reason}</p>
+          <div className="lb-candidate-top">
+            <div aria-hidden="true" className="lb-candidate-food-icon">{emoji(item.food_name)}</div>
+            <div className="lb-candidate-title"><h3>{item.food_name}</h3><span>{item.category}</span></div>
+          </div>
           {item.education && (
             <p>
               {item.education.message}{' '}
@@ -165,13 +171,16 @@ function CandidateList({ data, foods, request, onChanged, onDetails }) {
             <p>{item.serving_note.message}</p>
             <a href={item.serving_note.source} target="_blank" rel="noreferrer">Baca rujukan</a>
           </div></div>}
-          <button className="lb-text-button" onClick={() => onDetails(item.food_name)}>
-            Lihat komposisi Bapanas
-          </button>
-          <ProteinReference food={item.food_name} reference={item.protein_reference} />
-          <ServingCheck data={data} item={item} request={request} foods={foods} onChanged={onChanged}
-            result={results[item.food_id]}
-            setResult={value => setResults(current => ({ ...current, [item.food_id]: value }))} />
+          <div className="lb-food-actions">
+            <ServingCheck data={data} item={item} request={request} foods={foods} onChanged={onChanged}
+              result={results[item.food_id]}
+              setResult={value => setResults(current => ({ ...current, [item.food_id]: value }))} />
+            <ProteinReference food={item.food_name} reference={item.protein_reference} />
+            <div className="lb-pair">
+              <button className="lb-text-button" onClick={() => onDetails(item.food_name)}><Leaf size={14}/>Gizi Bapanas</button>
+              <button className="lb-text-button" onClick={() => onJournal(item.food_id)}>Sudah dicoba? Catat <ArrowRight size={14}/></button>
+            </div>
+          </div>
         </article>
       ))}
     </div>
@@ -182,13 +191,13 @@ function ProteinReference({ food, reference: record }) {
   const reference = record?.catalog_reference ?? record
   if (!reference?.proteins?.length) {
     return <details className="lb-proteins">
-      <summary>Kenali protein alergen</summary>
+      <summary><ShieldCheck size={16}/>Kenali protein alergen</summary>
       <p>{record ? 'Data protein alergen belum dipetakan. Risiko alergi tetap mungkin ada.'
         : 'Data referensi tidak diterima. Periksa versi backend dan muat ulang halaman.'}</p>
     </details>
   }
   return <details className="lb-proteins">
-    <summary>Kenali protein alergen</summary>
+    <summary><ShieldCheck size={16}/>Kenali protein alergen</summary>
     {record.catalog_reference && <p><strong>Komposisi sajian belum terverifikasi.</strong> Referensi ini hanya untuk bahan katalog {food}. Kandungan produk atau campuran belum dapat ditentukan.</p>}
     {reference.example && <p><strong>Contoh khusus {reference.example}.</strong> Jenis bahan di katalog belum cukup spesifik untuk memastikan kecocokan.</p>}
     <p>Pilih kode protein untuk melihat entri WHO/IUIS.</p>

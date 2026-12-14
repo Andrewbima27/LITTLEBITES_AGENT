@@ -12,7 +12,6 @@ export default function ChatBot({ babyId, request }) {
     }
   ]);
 
-  const [useGemini, setUseGemini] = useState(false);
   const thread = useRef(null);
   useEffect(() => {
     thread.current.scrollTop = thread.current.scrollHeight;
@@ -38,7 +37,7 @@ export default function ChatBot({ babyId, request }) {
       const data = await request("/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, baby_id: Number(babyId), use_gemini: useGemini })
+        body: JSON.stringify({ message, baby_id: Number(babyId) })
       });
 
       setMessages((prev) => [
@@ -96,10 +95,6 @@ export default function ChatBot({ babyId, request }) {
         )}
       </div>
 
-      <label className="chat-consent">
-        <input type="checkbox" checked={useGemini} onChange={e => setUseGemini(e.target.checked)} />
-        Gunakan Gemini untuk menjawab. Pertanyaan dikirim ke Google. Hindari data pribadi.
-      </label>
       <form className="chat-input-area" onSubmit={sendMessage}>
         <input
           type="text" maxLength={500} aria-label="Pertanyaan untuk Littly"

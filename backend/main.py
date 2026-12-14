@@ -776,7 +776,7 @@ def inspect_baby_food_history(
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=500)
     baby_id: int
-    use_gemini: bool = False
+    use_gemini: bool = True
 
 
 @app.post("/chat")
