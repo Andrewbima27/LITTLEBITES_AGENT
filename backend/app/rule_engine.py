@@ -1,5 +1,6 @@
 
 import json
+from calendar import monthrange
 from pathlib import Path
 
 
@@ -283,4 +284,93 @@ def evaluate_rules(age_days: int | None):
         ),
 
         "medical_safety_confirmed": False
+    }
+
+
+WHO_GUIDELINE_URL = "https://www.who.int/publications/i/item/9789240081864"
+
+
+WHO_FEEDING_URL = "https://www.who.int/health-topics/complementary-feeding"
+
+
+def feeding_guidance(months):
+    """Panduan populasi WHO, bukan uji kemampuan menelan individu."""
+    if months < 8:
+        texture = (
+            "Sekitar 6 bulan, contoh tekstur awal meliputi makanan yang "
+            "dihaluskan, dilumatkan atau semipadat."
+        )
+    elif months < 12:
+        texture = (
+            "Sekitar 8 bulan, sebagian besar bayi juga mulai mampu makan "
+            "makanan yang bisa dipegang sendiri. Sesuaikan dengan kemampuan anak."
+        )
+    else:
+        texture = (
+            "Sekitar 12 bulan, sebagian besar anak dapat makan jenis makanan "
+            "keluarga. Sesuaikan tekstur dan utamakan makanan padat zat gizi."
+        )
+    return {
+        "texture": texture,
+        "frequency": (
+            "Umumnya 2–3 kali pemberian MPASI sehari pada usia 6–8 bulan."
+            if months < 9 else
+            "Umumnya 3–4 kali pemberian MPASI sehari pada usia 9–23 bulan."
+        ),
+        "precaution": "Tingkatkan tekstur bertahap. Hindari bentuk yang berisiko tersedak, seperti wortel mentah.",
+        "source": WHO_FEEDING_URL,
+    }
+
+
+def food_education(food_name):
+    """Catatan bentuk penyajian. Tidak ada batas umur baru per bahan."""
+    if food_name.casefold() == "wortel":
+        return {
+            "record_id": "WHO-Complementary-Feeding",
+            "source": WHO_FEEDING_URL,
+            "message": "Hindari wortel mentah karena risiko tersedak. Periksa bentuk dan teksturnya.",
+        }
+    if food_name.casefold() not in {"kacang tanah", "kacang kedelai"}:
+        return None
+    return {
+        "record_id": "WHO-CF-007",
+        "section": "3.4.1",
+        "source": WHO_GUIDELINE_URL,
+        "message": (
+            "Perhatikan risiko tersedak pada bentuk sajian kacang. Jangan berikan "
+            "kacang utuh. Cara penyajian untuk anak ini belum dinilai."
+        ),
+    }
+
+
+def assess_profile_age(birth_date, today):
+    """WHO-04 memakai hari. Batas cakupan 24 bulan memakai ulang tahun."""
+    days = (today - birth_date).days if birth_date else None
+    result = evaluate_rules(days)
+    months = None
+    if days is not None and days >= 0:
+        months = (today.year - birth_date.year) * 12 + today.month - birth_date.month
+        if today.day < min(birth_date.day, monthrange(today.year, today.month)[1]):
+            months -= 1
+        if months >= 24:
+            result = {
+                "decision": "OUTSIDE_GUIDELINE_SCOPE",
+                "can_continue": False,
+                "message": (
+                    "Usia anak sudah mencapai 24 bulan. Panduan MPASI yang digunakan "
+                    "di sini mencakup usia 6–23 bulan. Daftar personal tidak ditampilkan."
+                ),
+            }
+    return {
+        **result,
+        "age_days": days,
+        "age_months": months,
+        "guidance": feeding_guidance(months) if result["can_continue"] else None,
+        "medical_safety_confirmed": False,
+        "source": {
+            "title": "WHO 2023 · MPASI usia 6–23 bulan · Rekomendasi 3",
+            "url": WHO_GUIDELINE_URL,
+            "section": "3.3.1",
+            "record_id": "WHO-CF-004",
+        },
     }

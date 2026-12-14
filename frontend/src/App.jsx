@@ -2,9 +2,9 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  Apple, ArrowLeft, ArrowRight, ArrowUpRight, Baby,
-  Bell, CalendarDays, CheckCircle2, ChevronDown,
-  ChevronLeft, ChevronRight, CircleAlert, Clock3,
+  Apple, ArrowRight, ArrowUpRight, Baby,
+  CalendarDays, CheckCircle2, ChevronDown,
+  ChevronLeft, ChevronRight, CircleAlert,
   Heart, Home, Leaf, LayoutDashboard, LoaderCircle,
   MessageCircle, MoreHorizontal, NotebookPen, Plus,
   Search, ShieldCheck, Sparkles, Utensils, UserRound,
@@ -19,6 +19,7 @@ import '@fontsource/fraunces/500.css'
 import '@fontsource/fraunces/600.css'
 
 import './App.css'
+import Discovery, { ProfileNotice, ProgressPanel } from './components/Discovery.jsx'
 import ChatBot from './components/ChatBot.jsx'
 
 
@@ -196,14 +197,6 @@ function getFoodEmoji(name = '') {
 }
 
 
-function percentValue(value) {
-  const number = Number(value || 0)
-  const normalized = number > 1 ? number : number * 100
-
-  return Math.max(0, Math.min(100, Math.round(normalized)))
-}
-
-
 function getResponseCount(introduction) {
   return Array.isArray(introduction.responses)
     ? introduction.responses.length
@@ -367,93 +360,6 @@ function StatCard({
 }
 
 
-function CandidateCard({ item, kind }) {
-  const isRecommended = kind === 'recommended'
-  const isSimilarity = kind === 'similarity'
-
-  const score = percentValue(item.similarity_score)
-  const composition = percentValue(item.composition_similarity)
-  const reaction = percentValue(item.reaction_similarity)
-
-  const message =
-    item.safety_message ||
-    item.history_safety_message ||
-    item.similarity_note ||
-    'Periksa kembali informasi kandidat sebelum mengambil keputusan.'
-
-  return (
-    <motion.article
-      className={`lb-candidate-card ${kind}`}
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-    >
-      <div className="lb-candidate-top">
-        <div className="lb-candidate-food-icon">
-          {isRecommended ? '🥗' : '⚠️'}
-        </div>
-
-        <div className="lb-candidate-title">
-          <h3>{item.food_name}</h3>
-          <span>{item.category || 'Kategori belum tersedia'}</span>
-        </div>
-
-        <span className={`lb-candidate-badge ${kind}`}>
-          {isRecommended
-            ? 'Dipertimbangkan'
-            : isSimilarity
-              ? 'Perlu perhatian'
-              : 'Peringatan'}
-        </span>
-      </div>
-
-      <div className="lb-score-block">
-        <div className="lb-score-heading">
-          <span>Skor pemeringkatan</span>
-          <strong>{score}%</strong>
-        </div>
-
-        <div className="lb-progress-track">
-          <div
-            className="lb-progress-fill"
-            style={{ width: `${score}%` }}
-          />
-        </div>
-      </div>
-
-      <div className="lb-candidate-metrics">
-        <div>
-          <span>Kemiripan komposisi</span>
-          <strong>{composition}%</strong>
-        </div>
-
-        {item.reaction_similarity !== undefined && (
-          <div>
-            <span>Kemiripan respons</span>
-            <strong>{reaction}%</strong>
-          </div>
-        )}
-      </div>
-
-      {item.similarity_warning_references?.length > 0 && (
-        <div className="lb-reference-note">
-          <span>Referensi:</span>
-          <strong>
-            {item.similarity_warning_references.join(', ')}
-          </strong>
-        </div>
-      )}
-
-      <div className="lb-candidate-message">
-        <Info size={16} />
-        <p>{message}</p>
-      </div>
-    </motion.article>
-  )
-}
-
-
-// =====================================================
 // MAIN APP
 // =====================================================
 
@@ -464,7 +370,7 @@ function ParentDashboard({ user, onLogout }) {
   // Baby profiles
   const [babyProfiles, setBabyProfiles] = useState([])
   const [selectedBabyId, setSelectedBabyId] = useState('')
-  const [babyLoading, setBabyLoading] = useState(false)
+  const [babyLoading, setBabyLoading] = useState(true)
   const [babyError, setBabyError] = useState('')
   const [babyFormOpen, setBabyFormOpen] = useState(false)
   const [babyNickname, setBabyNickname] = useState('')
@@ -476,7 +382,7 @@ function ParentDashboard({ user, onLogout }) {
   const [foods, setFoods] = useState([])
   const [foodItems, setFoodItems] = useState([])
   const [foodSearch, setFoodSearch] = useState('')
-  const [foodLoading, setFoodLoading] = useState(false)
+  const [foodLoading, setFoodLoading] = useState(true)
   const [foodError, setFoodError] = useState('')
   const [selectedFood, setSelectedFood] = useState(null)
   const [foodComposition, setFoodComposition] = useState(null)
@@ -505,164 +411,130 @@ function ParentDashboard({ user, onLogout }) {
   const [responseMessage, setResponseMessage] = useState('')
   const [responseError, setResponseError] = useState('')
 
-  // Candidate search
-  const [candidateSearch, setCandidateSearch] = useState('')
-  const [searchResults, setSearchResults] = useState([])
-  const [loadingSearch, setLoadingSearch] = useState(false)
-  const [searchError, setSearchError] = useState('')
-  const [hasSearched, setHasSearched] = useState(false)
-  const [recommendationMessage, setRecommendationMessage] = useState('')
-  const [recommendationStatus, setRecommendationStatus] = useState('')
+  const [query, setQuery] = useState('')
+  const [revision, setRevision] = useState(0)
+  const [searchRevision, setSearchRevision] = useState(0)
+  const [discovery, setDiscovery] = useState(null)
+  const searchTerm = activePage === 'pencarian' ? query : ''
+  const requestKey = JSON.stringify([selectedBabyId, searchTerm, revision, searchRevision, activePage])
+  const result = discovery?.key === requestKey ? discovery : null
 
+  // Jangan tampilkan respons lama saat profil, catatan atau pencarian berubah.
+  useEffect(() => {
+    if (!selectedBabyId) return
+    const controller = new AbortController()
+    const params = new URLSearchParams({
+      baby_id: selectedBabyId, q: searchTerm, top_n: '22', browse: 'true',
+    })
+    apiRequest(`/recommendations/search?${params}`, { signal: controller.signal })
+      .then(data => {
+        if (controller.signal.aborted) return
+        if (String(data.baby_id) !== selectedBabyId || !data.age_assessment) {
+          throw new Error('Profil dan pemeriksaan usia tidak dapat dicocokkan.')
+        }
+        setDiscovery({ key: requestKey, data })
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) setDiscovery({ key: requestKey, error: error.message })
+      })
+    return () => controller.abort()
+  }, [selectedBabyId, searchTerm, requestKey])
+
+  function selectBaby(id) {
+    setSelectedBabyId(id)
+    setQuery('')
+    if (id !== selectedBabyId) {
+      setFoodIntroductions([])
+      setLoadingIntroductions(Boolean(id))
+    }
+    setSelectedIntroductionId('')
+    setResponseMessage('')
+    setResponseError('')
+    setSelectedFood(null)
+    setRevision(value => value + 1)
+  }
 
   // ===================================================
   // LOAD BABY PROFILES
   // ===================================================
 
-  const loadBabyProfiles = useCallback(async () => {
-    setBabyLoading(true)
-    setBabyError('')
-
-    try {
-      const data = await apiRequest(
-        `/baby-profiles/${user.user_id}`
-      )
-
-      const profiles = extractBabyProfiles(data)
-
-      setBabyProfiles(profiles)
-
-      setSelectedBabyId(previousId => {
-        const exists = profiles.some(
-          profile => String(profile.baby_id) === String(previousId)
+  const loadBabyProfiles = useCallback(() => {
+    return apiRequest(`/baby-profiles/${user.user_id}`)
+      .then(data => {
+        const profiles = extractBabyProfiles(data)
+        setBabyError('')
+        setBabyProfiles(profiles)
+        setSelectedBabyId(previousId =>
+          profiles.some(profile => String(profile.baby_id) === previousId)
+            ? previousId
+            : String(profiles[0]?.baby_id ?? '')
         )
-
-        if (exists) return previousId
-
-        return profiles.length
-          ? String(profiles[0].baby_id)
-          : ''
       })
-
-      console.log('LITTLEBITES baby profiles:', profiles)
-
-    } catch (error) {
-      setBabyProfiles([])
-      setBabyError(error.message)
-    } finally {
-      setBabyLoading(false)
-    }
+      .catch(error => {
+        setBabyProfiles([])
+        setSelectedBabyId('')
+        setBabyError(error.message)
+      })
+      .finally(() => setBabyLoading(false))
   }, [user.user_id])
-
 
   useEffect(() => {
     loadBabyProfiles()
   }, [loadBabyProfiles])
 
-
   // ===================================================
   // LOAD FOOD INTRODUCTIONS
   // ===================================================
 
-  const loadFoodIntroductions = useCallback(async (babyId) => {
-    if (!babyId) {
-      setFoodIntroductions([])
-      return
-    }
-
-    setLoadingIntroductions(true)
-    setIntroductionError('')
-
-    try {
-      const data = await apiRequest(
-        `/food-introductions/${babyId}`
-      )
-
-      setFoodIntroductions(
-        readArray(data, ['introductions', 'records', 'items'])
-      )
-    } catch (error) {
-      setIntroductionError(error.message)
-      setFoodIntroductions([])
-    } finally {
-      setLoadingIntroductions(false)
-    }
-  }, [])
-
-
   useEffect(() => {
-    loadFoodIntroductions(selectedBabyId)
-  }, [selectedBabyId, loadFoodIntroductions])
-
+    if (!selectedBabyId) return
+    const controller = new AbortController()
+    const { signal } = controller
+    apiRequest(`/food-introductions/${selectedBabyId}`, { signal })
+      .then(data => {
+        if (signal.aborted) return
+        setIntroductionError('')
+        setFoodIntroductions(readArray(data, ['introductions', 'records', 'items']))
+      })
+      .catch(error => {
+        if (signal.aborted) return
+        setIntroductionError(error.message)
+        setFoodIntroductions([])
+      })
+      .finally(() => {
+        if (!signal.aborted) setLoadingIntroductions(false)
+      })
+    return () => controller.abort()
+  }, [selectedBabyId, revision])
 
   // ===================================================
   // LOAD FOOD DATA
   // ===================================================
 
-  const loadFoods = useCallback(async () => {
-    setFoodLoading(true)
-    setFoodError('')
-
-    try {
-      const data = await apiRequest('/foods')
-
-      const list = readArray(data, ['foods', 'items'])
-
-      setFoods(
-        list
-          .map(item =>
-            typeof item === 'string'
-              ? item
-              : item.name || item.food_name
-          )
-          .filter(Boolean)
-      )
-    } catch (error) {
-      setFoodError(error.message)
-    } finally {
-      setFoodLoading(false)
-    }
+  const loadFoods = useCallback(() => {
+    return apiRequest('/foods')
+      .then(data => {
+        setFoodError('')
+        setFoods(readArray(data, ['foods', 'items'])
+          .map(item => typeof item === 'string' ? item : item.name || item.food_name)
+          .filter(Boolean))
+      })
+      .catch(error => setFoodError(error.message))
+      .finally(() => setFoodLoading(false))
   }, [])
-
-
-  const loadFoodItems = useCallback(async () => {
-    try {
-      const data = await apiRequest('/food-items')
-
-      const list = readArray(data, [
-        'food_items',
-        'foods',
-        'items',
-      ])
-
-      setFoodItems(
-        list
-          .map(item => ({
-            ...item,
-            food_id: item.food_id ?? item.id,
-            name: item.name || item.food_name,
-          }))
-          .filter(item => item.food_id != null && item.name)
-      )
-    } catch (error) {
-      console.error('Gagal memuat daftar pangan:', error)
-    }
-  }, [])
-
 
   useEffect(() => {
-    if (activePage === 'pangan' && foods.length === 0) {
-      loadFoods()
-    }
+    if (activePage === 'pangan' && foods.length === 0) loadFoods()
   }, [activePage, foods.length, loadFoods])
 
-
   useEffect(() => {
-    if (activePage === 'catatan' && foodItems.length === 0) {
-      loadFoodItems()
-    }
-  }, [activePage, foodItems.length, loadFoodItems])
-
+    if (foodItems.length) return
+    apiRequest('/food-items')
+      .then(data => setFoodItems(readArray(data, ['food_items', 'foods', 'items'])
+        .map(item => ({ ...item, food_id: item.food_id ?? item.id, name: item.name || item.food_name }))
+        .filter(item => item.food_id != null && item.name)))
+      .catch(error => setIntroductionError(error.message))
+  }, [foodItems.length])
 
   // ===================================================
   // FOOD COMPOSITION
@@ -751,12 +623,13 @@ function ParentDashboard({ user, onLogout }) {
         }),
       })
 
+      setRevision(value => value + 1)
       setIntroductionMessage('Catatan berhasil disimpan.')
       setSelectedFoodId('')
       setIntroductionDate('')
       setIntroductionNotes('')
 
-      await loadFoodIntroductions(selectedBabyId)
+
 
     } catch (error) {
       setIntroductionError(error.message)
@@ -780,7 +653,7 @@ function ParentDashboard({ user, onLogout }) {
     setResponseError('')
 
     try {
-      await apiRequest('/food-responses', {
+      const saved = await apiRequest('/food-responses', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -797,7 +670,13 @@ function ParentDashboard({ user, onLogout }) {
         }),
       })
 
-      setResponseMessage('Respons pengamatan berhasil disimpan.')
+      setRevision(value => value + 1)
+      setResponseMessage(saved.emergency_alert
+        ? saved.recommended_action
+        : `Respons disimpan. ${saved.recommended_action || ''}`)
+      if (saved.emergency_alert) {
+        window.alert(saved.recommended_action)
+      }
 
       setObservedResponse('')
       setCaregiverNotes('')
@@ -807,7 +686,7 @@ function ParentDashboard({ user, onLogout }) {
       setActionTaken('')
       setSelectedIntroductionId('')
 
-      await loadFoodIntroductions(selectedBabyId)
+
 
     } catch (error) {
       setResponseError(error.message)
@@ -818,49 +697,7 @@ function ParentDashboard({ user, onLogout }) {
 
 
   // ===================================================
-  // CANDIDATE SEARCH
-  // ===================================================
-
-  async function handleSearch() {
-    if (!candidateSearch.trim() || !selectedBabyId) return
-
-    setLoadingSearch(true)
-    setSearchError('')
-    setSearchResults([])
-    setHasSearched(true)
-
-    try {
-      const params = new URLSearchParams({
-        q: candidateSearch.trim(),
-        top_n: '22',
-        baby_id: selectedBabyId,
-      })
-
-      const data = await apiRequest(
-        `/recommendations/search?${params.toString()}`
-      )
-
-      setSearchResults(
-        readArray(data, ['candidates', 'results', 'items'])
-      )
-
-      setRecommendationMessage(data.message || '')
-      setRecommendationStatus(data.recommendation_status || '')
-
-    } catch (error) {
-      setSearchError(error.message)
-    } finally {
-      setLoadingSearch(false)
-    }
-  }
-
-
-  // ===================================================
-  // DERIVED DATA
-  // ===================================================
-
   const currentMenu = PAGE_META[activePage]
-
   const activeBaby = babyProfiles.find(
     profile => String(profile.baby_id) === String(selectedBabyId)
   )
@@ -872,22 +709,28 @@ function ParentDashboard({ user, onLogout }) {
   }, [foods, foodSearch])
 
 
-  const recommendedCandidates = searchResults.filter(
-    item =>
-      item.eligible_for_recommendation === true &&
-      item.similarity_warning !== true
+  const personalList = (
+    <Discovery
+      key={selectedBabyId}
+      profiles={babyProfiles}
+      foods={foodItems}
+      request={apiRequest}
+      onChanged={() => setRevision(value => value + 1)}
+      selected={selectedBabyId}
+      onSelect={selectBaby}
+      result={result}
+      search={activePage === 'pencarian'}
+      query={searchTerm}
+      onSearch={value => {
+        setQuery(value)
+        setSearchRevision(previous => previous + 1)
+      }}
+      onDetails={name => {
+        navigate('pangan')
+        fetchFoodComposition(name)
+      }}
+    />
   )
-
-  const similarityCandidates = searchResults.filter(
-    item =>
-      item.eligible_for_recommendation === true &&
-      item.similarity_warning === true
-  )
-
-  const warningCandidates = searchResults.filter(
-    item => item.eligible_for_recommendation !== true
-  )
-
 
   const totalResponses = foodIntroductions.reduce(
     (total, item) => total + getResponseCount(item),
@@ -1047,6 +890,10 @@ function ParentDashboard({ user, onLogout }) {
         {/* PAGE CONTENT */}
 
         <div className="lb-content">
+          {activeBaby && (
+            <ProfileNotice baby={activeBaby} result={result}
+              onRetry={() => setRevision(previous => previous + 1)} />
+          )}
 
           <AnimatePresence mode="wait" initial={false}>
 
@@ -1209,6 +1056,11 @@ function ParentDashboard({ user, onLogout }) {
 
                   </div>
 
+
+                  {result?.data?.age_assessment.can_continue && !result.data.safety_assessment &&
+                    !loadingIntroductions && !introductionError &&
+                    <ProgressPanel data={result.data} entries={foodIntroductions}
+                      onJournal={() => navigate('catatan')} />}
 
                   {/* DASHBOARD LOWER */}
 
@@ -1472,7 +1324,7 @@ function ParentDashboard({ user, onLogout }) {
                             className={`lb-baby-card ${isSelected ? 'selected' : ''}`}
                             key={profile.baby_id}
                             onClick={() =>
-                              setSelectedBabyId(String(profile.baby_id))
+                              selectBaby(String(profile.baby_id))
                             }
                             whileHover={{ y: -4 }}
                             whileTap={{ scale: 0.985 }}
@@ -1707,6 +1559,10 @@ function ParentDashboard({ user, onLogout }) {
 
                     <>
 
+                      {activeBaby && personalList}
+                      <details className="lb-reference-library">
+                        <summary>Referensi komposisi Bapanas · Semua bahan, tanpa filter usia</summary>
+                        <p>Untuk membaca data komposisi saja. Daftar ini tidak menilai kecocokan untuk bayi.</p>
                       <section className="lb-food-search-panel">
 
                         <div>
@@ -1839,6 +1695,7 @@ function ParentDashboard({ user, onLogout }) {
 
                       )}
 
+                      </details>
                     </>
 
                   )}
@@ -1901,7 +1758,7 @@ function ParentDashboard({ user, onLogout }) {
                               id="journalBaby"
                               value={selectedBabyId}
                               onChange={event => {
-                                setSelectedBabyId(event.target.value)
+                                selectBaby(event.target.value)
                                 setSelectedIntroductionId('')
                                 setIntroductionMessage('')
                                 setResponseMessage('')
@@ -2079,6 +1936,7 @@ function ParentDashboard({ user, onLogout }) {
 
                         <section className="lb-panel lb-timeline-panel">
 
+                          {responseMessage && <p className="lb-feedback" role="status">{responseMessage}</p>}
                           <div className="lb-panel-heading">
                             <div>
                               <span className="lb-eyebrow">
@@ -2340,8 +2198,8 @@ function ParentDashboard({ user, onLogout }) {
                                                   Perubahan pencernaan
                                                 </option>
 
-                                                <option value="perubahan_pernapasan">
-                                                  Perubahan pernapasan
+                                                <option value="gangguan_pernapasan">
+                                                  Gangguan pernapasan (misalnya sesak)
                                                 </option>
 
                                                 <option value="perubahan_perilaku">
@@ -2423,12 +2281,6 @@ function ParentDashboard({ user, onLogout }) {
                                           </button>
 
 
-                                          {responseMessage && (
-                                            <div className="lb-success-message">
-                                              {responseMessage}
-                                            </div>
-                                          )}
-
                                           {responseError && (
                                             <div className="lb-inline-error">
                                               {responseError}
@@ -2484,8 +2336,8 @@ function ParentDashboard({ user, onLogout }) {
 
                   <PageHeading
                     eyebrow="FOOD DISCOVERY"
-                    title="Cari kandidat pangan"
-                    description="Temukan kandidat berdasarkan kemiripan informasi dan riwayat pangan."
+                    title="Pangan untuk dipelajari"
+                    description="Lihat contoh bulan ini atau cari bahan berdasarkan nama dan kelompoknya."
                   />
 
 
@@ -2511,300 +2363,7 @@ function ParentDashboard({ user, onLogout }) {
 
                     <>
 
-                      <section className="lb-candidate-search-panel">
-
-                        <div className="lb-search-panel-copy">
-                          <span className="lb-eyebrow">
-                            PERSONALIZED FOOD SEARCH
-                          </span>
-
-                          <h2>
-                            Apa yang ingin Bunda cari?
-                          </h2>
-
-                          <p>
-                            Masukkan nama atau kelompok pangan untuk
-                            melihat kandidat yang tersedia.
-                          </p>
-                        </div>
-
-
-                        <div className="lb-form-group">
-                          <label htmlFor="candidateBaby">
-                            Profil bayi
-                          </label>
-
-                          <select
-                            id="candidateBaby"
-                            value={selectedBabyId}
-                            onChange={event => {
-                              setSelectedBabyId(event.target.value)
-                              setSearchResults([])
-                              setHasSearched(false)
-                              setSearchError('')
-                            }}
-                          >
-                            {babyProfiles.map(profile => (
-                              <option
-                                key={profile.baby_id}
-                                value={profile.baby_id}
-                              >
-                                {profile.nickname}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-
-                        <div className="lb-candidate-input-row">
-
-                          <div className="lb-search-field">
-                            <Search size={20} />
-
-                            <input
-                              value={candidateSearch}
-                              onChange={event =>
-                                setCandidateSearch(event.target.value)
-                              }
-                              onKeyDown={event => {
-                                if (event.key === 'Enter') handleSearch()
-                              }}
-                              placeholder="Contoh: ikan, sayuran, sumber protein..."
-                              aria-label="Cari kandidat pangan"
-                            />
-
-                            {candidateSearch && (
-                              <button
-                                onClick={() => setCandidateSearch('')}
-                                aria-label="Hapus pencarian"
-                              >
-                                <X size={16} />
-                              </button>
-                            )}
-
-                          </div>
-
-
-                          <button
-                            className="lb-button lb-button-primary"
-                            onClick={handleSearch}
-                            disabled={
-                              loadingSearch ||
-                              !candidateSearch.trim() ||
-                              !selectedBabyId
-                            }
-                          >
-                            {loadingSearch ? (
-                              <LoaderCircle className="lb-spin" size={17} />
-                            ) : (
-                              <Search size={17} />
-                            )}
-
-                            Cari kandidat
-                          </button>
-
-                        </div>
-
-                      </section>
-
-
-                      {searchError && (
-                        <div className="lb-error-box">
-                          <CircleAlert size={20} />
-                          <p>{searchError}</p>
-                        </div>
-                      )}
-
-
-                      {loadingSearch && (
-                        <div className="lb-panel lb-loading">
-                          <LoaderCircle className="lb-spin" size={22} />
-                          Sedang mencari kandidat pangan...
-                        </div>
-                      )}
-
-
-                      {hasSearched && !loadingSearch && !searchError && (
-
-                        <div className="lb-results-area">
-
-                          <div className="lb-results-heading">
-                            <div>
-                              <span className="lb-eyebrow">
-                                HASIL PENCARIAN
-                              </span>
-
-                              <h2>
-                                {searchResults.length} kandidat ditemukan
-                              </h2>
-
-                              <p>
-                                Untuk profil {activeBaby?.nickname || 'bayi'}.
-                              </p>
-                            </div>
-
-                            <button
-                              className="lb-text-button"
-                              onClick={handleSearch}
-                            >
-                              <RefreshCw size={15} />
-                              Cari ulang
-                            </button>
-                          </div>
-
-
-                          <div className="lb-result-summary">
-
-                            <div>
-                              <strong>{recommendedCandidates.length}</strong>
-                              <span>Dapat dipertimbangkan</span>
-                            </div>
-
-                            <div>
-                              <strong>{similarityCandidates.length}</strong>
-                              <span>Perlu perhatian</span>
-                            </div>
-
-                            <div>
-                              <strong>{warningCandidates.length}</strong>
-                              <span>Peringatan</span>
-                            </div>
-
-                          </div>
-
-
-                          {recommendedCandidates.length > 0 && (
-
-                            <section className="lb-candidate-section">
-
-                              <div className="lb-candidate-section-heading">
-                                <div>
-                                  <span className="lb-section-mark green">
-                                    <CheckCircle2 size={17} />
-                                  </span>
-
-                                  <div>
-                                    <h3>Kandidat untuk dipertimbangkan</h3>
-                                    <p>
-                                      Kandidat yang memenuhi kriteria sistem.
-                                    </p>
-                                  </div>
-                                </div>
-                              </div>
-
-
-                              <div className="lb-candidate-grid">
-                                {recommendedCandidates.map(item => (
-                                  <CandidateCard
-                                    key={item.food_id}
-                                    item={item}
-                                    kind="recommended"
-                                  />
-                                ))}
-                              </div>
-
-                            </section>
-
-                          )}
-
-
-                          {similarityCandidates.length > 0 && (
-
-                            <section className="lb-candidate-section">
-
-                              <div className="lb-candidate-section-heading">
-                                <div>
-                                  <span className="lb-section-mark orange">
-                                    <Info size={17} />
-                                  </span>
-
-                                  <div>
-                                    <h3>Kemiripan komposisi tinggi</h3>
-                                    <p>
-                                      Kandidat memiliki kemiripan dengan
-                                      pangan yang responsnya perlu ditinjau.
-                                    </p>
-                                  </div>
-                                </div>
-                              </div>
-
-
-                              <div className="lb-candidate-grid">
-                                {similarityCandidates.map(item => (
-                                  <CandidateCard
-                                    key={item.food_id}
-                                    item={item}
-                                    kind="similarity"
-                                  />
-                                ))}
-                              </div>
-
-                            </section>
-
-                          )}
-
-
-                          {warningCandidates.length > 0 && (
-
-                            <section className="lb-candidate-section">
-
-                              <div className="lb-candidate-section-heading">
-                                <div>
-                                  <span className="lb-section-mark red">
-                                    <CircleAlert size={17} />
-                                  </span>
-
-                                  <div>
-                                    <h3>Kandidat dengan peringatan</h3>
-                                    <p>
-                                      Kandidat tidak direkomendasikan oleh
-                                      pemeriksaan sistem.
-                                    </p>
-                                  </div>
-                                </div>
-                              </div>
-
-
-                              <div className="lb-candidate-grid">
-                                {warningCandidates.map(item => (
-                                  <CandidateCard
-                                    key={item.food_id}
-                                    item={item}
-                                    kind="warning"
-                                  />
-                                ))}
-                              </div>
-
-                            </section>
-
-                          )}
-
-
-                          {searchResults.length === 0 && (
-
-                            <EmptyState
-                              icon={Search}
-                              title="Belum ada kandidat"
-                              description="Coba kata kunci lain atau periksa kembali riwayat pangan bayi."
-                            />
-
-                          )}
-
-
-                          <div className="lb-info-strip">
-                            <ShieldCheck size={18} />
-
-                            <p>
-                              Skor kemiripan komposisi bukan probabilitas
-                              keamanan. Kemiripan gizi juga bukan bukti
-                              alergi silang. Seluruh catatan merupakan
-                              informasi pendukung, bukan diagnosis medis.
-                            </p>
-                          </div>
-
-                        </div>
-
-                      )}
+                      {personalList}
 
                     </>
 
@@ -2875,7 +2434,9 @@ function ParentDashboard({ user, onLogout }) {
 
 
                     <section className="lb-chat-content">
-                      <ChatBot />
+                      {activeBaby && result?.data?.age_assessment.can_continue && !result.data.safety_assessment
+                        ? <ChatBot key={selectedBabyId} babyId={selectedBabyId} request={apiRequest} />
+                        : <p>Pilih profil yang memenuhi pemeriksaan usia dan riwayat untuk membuka chat.</p>}
                     </section>
 
                   </div>
@@ -3352,28 +2913,25 @@ function AdminDashboard({ user, onLogout }) {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
 
-  const loadAdminData = useCallback(async () => {
-    setLoading(true)
-    setError('')
-
-    try {
-      const [overview, userList] = await Promise.all([
-        apiRequest('/admin/dashboard'),
-        apiRequest('/admin/users'),
-      ])
-
-      setDashboardData(overview)
-      setUsers(readArray(userList, ['users', 'items']))
-    } catch (requestError) {
-      setError(requestError.message || 'Data administrator gagal dimuat.')
-    } finally {
-      setLoading(false)
-    }
+  const loadAdminData = useCallback(() => {
+    return Promise.all([apiRequest('/admin/dashboard'), apiRequest('/admin/users')])
+      .then(([overview, userList]) => {
+        setError('')
+        setDashboardData(overview)
+        setUsers(readArray(userList, ['users', 'items']))
+      })
+      .catch(error => setError(error.message || 'Data administrator gagal dimuat.'))
+      .finally(() => setLoading(false))
   }, [])
 
   useEffect(() => {
     loadAdminData()
   }, [loadAdminData])
+
+  function refreshAdminData() {
+    setLoading(true)
+    loadAdminData()
+  }
 
   async function openUserDetail(userId) {
     setSelectedUserId(String(userId))
@@ -3502,7 +3060,7 @@ function AdminDashboard({ user, onLogout }) {
             <div className="lb-admin-error">
               <CircleAlert size={18} />
               <span>{error}</span>
-              <button type="button" onClick={loadAdminData}>Coba lagi</button>
+              <button type="button" onClick={refreshAdminData}>Coba lagi</button>
             </div>
           )}
 
@@ -3514,7 +3072,7 @@ function AdminDashboard({ user, onLogout }) {
                   <h1>Dashboard <em>Administrator.</em></h1>
                   <p>Pantau aktivitas akun, profil bayi, dan catatan respons keluarga.</p>
                 </div>
-                <button type="button" className="lb-button lb-button-ghost" onClick={loadAdminData} disabled={loading}>
+                <button type="button" className="lb-button lb-button-ghost" onClick={refreshAdminData} disabled={loading}>
                   <RefreshCw size={16} className={loading ? 'lb-spin' : ''} /> Perbarui data
                 </button>
               </div>
@@ -3630,7 +3188,7 @@ function AdminDashboard({ user, onLogout }) {
                   <h1>Data <em>pengguna.</em></h1>
                   <p>Lihat akun orang tua, profil bayi, dan riwayat pengenalan pangan.</p>
                 </div>
-                <button type="button" className="lb-button lb-button-ghost" onClick={loadAdminData} disabled={loading}>
+                <button type="button" className="lb-button lb-button-ghost" onClick={refreshAdminData} disabled={loading}>
                   <RefreshCw size={16} className={loading ? 'lb-spin' : ''} /> Perbarui
                 </button>
               </div>
@@ -3746,16 +3304,13 @@ function AdminDashboard({ user, onLogout }) {
 
 function App() {
   const [user, setUser] = useState(null)
-  const [checkingSession, setCheckingSession] = useState(true)
+  const [checkingSession, setCheckingSession] = useState(() => Boolean(localStorage.getItem(AUTH_TOKEN_KEY)))
   const [authMessage, setAuthMessage] = useState('')
 
   useEffect(() => {
     const token = localStorage.getItem(AUTH_TOKEN_KEY)
 
-    if (!token) {
-      setCheckingSession(false)
-      return
-    }
+    if (!token) return
 
     apiRequest('/auth/me')
       .then(currentUser => {

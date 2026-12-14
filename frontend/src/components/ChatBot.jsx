@@ -1,16 +1,22 @@
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import "./ChatBot.css";
 
-const API_URL = "http://127.0.0.1:8000";
 
-export default function ChatBot() {
+
+export default function ChatBot({ babyId, request }) {
   const [messages, setMessages] = useState([
     {
       role: "assistant",
-      text: "Halo, Bunda! Aku asisten LITTLEBITES. Ada yang ingin ditanyakan seputar MPASI si Kecil?"
+      text: "Halo, aku Littly. Tanyakan kapan mulai MPASI, tekstur, frekuensi makan atau variasi pangan. Hindari memasukkan data pribadi."
     }
   ]);
+
+  const [useGemini, setUseGemini] = useState(false);
+  const thread = useRef(null);
+  useEffect(() => {
+    thread.current.scrollTop = thread.current.scrollHeight;
+  }, [messages]);
 
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -29,25 +35,20 @@ export default function ChatBot() {
     setLoading(true);
 
     try {
-      const response = await fetch(`${API_URL}/chat`, {
+      const data = await request("/chat", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ message })
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message, baby_id: Number(babyId), use_gemini: useGemini })
       });
-
-      if (!response.ok) {
-        throw new Error(`Request gagal: ${response.status}`);
-      }
-
-      const data = await response.json();
 
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          text: data.reply || "Maaf, belum ada jawaban dari Gemini."
+          text: data.reply,
+          urgent: data.emergency_alert,
+          source: data.source,
+          mode: data.mode
         }
       ]);
     } catch (error) {
@@ -74,13 +75,17 @@ export default function ChatBot() {
         </div>
       </div>
 
-      <div className="chat-messages">
+      <div className="chat-messages" ref={thread} role="log">
         {messages.map((message, index) => (
           <div
             key={index}
             className={`chat-message ${message.role}`}
           >
-            {message.text}
+            {message.urgent ? <strong role="alert">{message.text}</strong> : message.text}
+            {message.source && <footer>
+              <a href={message.source} target="_blank" rel="noreferrer">Panduan WHO</a>
+              {message.mode === "gemini_topic" ? " · Topik dipilih Gemini" : " · Panduan lokal"}
+            </footer>}
           </div>
         ))}
 
@@ -91,9 +96,13 @@ export default function ChatBot() {
         )}
       </div>
 
+      <label className="chat-consent">
+        <input type="checkbox" checked={useGemini} onChange={e => setUseGemini(e.target.checked)} />
+        Kirim pertanyaan ke Google Gemini untuk memilih topik. Tanpa centang, gunakan panduan lokal.
+      </label>
       <form className="chat-input-area" onSubmit={sendMessage}>
         <input
-          type="text"
+          type="text" maxLength={500} aria-label="Pertanyaan untuk Littly"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Tanyakan seputar MPASI..."

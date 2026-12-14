@@ -1,4 +1,5 @@
 from datetime import date
+from fastapi.responses import JSONResponse
 from fastapi.security import (
     HTTPBearer,
     HTTPAuthorizationCredentials
@@ -17,12 +18,12 @@ from fastapi import FastAPI, HTTPException, Depends
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.exc import IntegrityError
 
-from app.search_engine import food_search_engine
+from app.search_engine import CATEGORY_MAPPING, food_search_engine
 from app.rule_engine import (
     get_all_rules,
     get_rules_by_status,
     get_rule_readiness,
-    evaluate_rules
+    assess_profile_age
 )
 from app.data_loader import (
     get_food_list,
@@ -34,7 +35,8 @@ from app.models import (
     BabyProfile,
     FoodItem,
     FoodIntroduction,
-    FoodResponse
+    FoodResponse,
+    FoodPrecaution,
 )
 
 from app.schemas import (
@@ -47,29 +49,41 @@ from app.schemas import (
     FoodIntroductionCreate,
     FoodIntroductionResponse,
     FoodResponseCreate,
-    FoodResponseOutput
+    FoodResponseOutput,
+    PrecautionCreate,
+    ServingCheck,
 )
 
 from fastapi.middleware.cors import CORSMiddleware
 from app.safety_validator import (
     check_food_safety,
+    load_precautions,
+    EMERGENCY_ACTION,
+    EMERGENCY_KEYWORDS,
+    HistoryUnavailable,
+    has_positive_keyword,
+    history_decision,
+    classify_food_response_detail,
     get_baby_food_history as get_safety_food_history,
 )
 
 from app.personalized_recommender import (
     recommend_personalized,
+    nutrition_references,
+    index_history,
+    CatalogUnavailable,
     get_baby_food_history,
     compare_food_similarity,
 )
 
-import os
+from app.education import education_reply
+from app.allergen_references import protein_reference
+from app.serving_safety import assess_serving, triggers_for_review, SOURCES
 from dotenv import load_dotenv
-from google import genai
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 load_dotenv()
 
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 app = FastAPI(
     title="LITTLEBITES API",
@@ -210,6 +224,7 @@ def food_composition(food_name: str):
 
         return {
             "food_name": food_name,
+            "protein_reference": protein_reference(food_name),
             "total_parameters": len(result),
             "data": result
         }
@@ -248,6 +263,103 @@ def rules_by_status(status: str):
     return {"status": status, "total": len(data), "rules": data}
 
 
+@app.exception_handler(HistoryUnavailable)
+async def unavailable_history(request, exc):
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "Riwayat tidak dapat diperiksa. Daftar personal ditahan."},
+    )
+
+
+def profile_context(db, baby):
+    records = get_safety_food_history(db, baby.baby_id)
+    history = index_history(records)
+    emergency = [
+        {"food_id": item["food_id"], "food_name": item["food_name"]}
+        for item in records if item["history_status"] == "tanda_bahaya_darurat"
+    ]
+    age = assess_profile_age(baby.birth_date, date.today())
+    context = {
+        "baby_id": baby.baby_id,
+        "baby_name": baby.nickname,
+        "age_days": age["age_days"],
+        "age_assessment": age,
+        "medical_safety_confirmed": False,
+    }
+    if emergency:
+        context.update(
+            recommendation_status="ditahan_oleh_safety_validator",
+            message="Riwayat memuat tanda bahaya. Rekomendasi dihentikan.",
+            safety_assessment={
+                "status": "tanda_bahaya_darurat",
+                "urgency": "darurat",
+                "requires_review": True,
+                "emergency_alert": True,
+                "affected_foods": emergency,
+                "message": "Ada catatan tanda bahaya dalam riwayat.",
+                "recommended_action": EMERGENCY_ACTION,
+            },
+        )
+    elif not age["can_continue"]:
+        context.update(
+            recommendation_status="ditahan_oleh_rule_engine",
+            message=age["message"],
+        )
+    return context, records, history
+
+
+@app.post("/baby-profiles/{baby_id}/precautions", status_code=201)
+def add_precaution(baby_id: int, request: PrecautionCreate, db: Session = Depends(get_db),
+                   current_user: User = Depends(get_current_user)):
+    require_baby_owner(db, baby_id, current_user.user_id)
+    if not db.get(FoodItem, request.food_id):
+        raise HTTPException(404, "Bahan pangan tidak ditemukan.")
+    if request.trigger_id is not None:
+        if request.kind != "doctor_review" or request.trigger_id == request.food_id:
+            raise HTTPException(422, "Pilih bahan asal yang berbeda untuk arahan peninjauan dokter.")
+        if not db.get(FoodItem, request.trigger_id):
+            raise HTTPException(404, "Bahan asal tidak ditemukan.")
+        history = get_baby_food_history(db, baby_id)
+        if (request.trigger_id not in load_precautions(db, baby_id)
+                and history.get(request.trigger_id, {}).get("status") != "perlu_ditinjau"):
+            raise HTTPException(422, "Catat dahulu dugaan pemicu atau arahan dokter untuk bahan asal.")
+    db.add(FoodPrecaution(baby_id=baby_id, **request.model_dump()))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Sudah ada catatan untuk bahan ini. Periksa catatan yang tersimpan.")
+    return load_precautions(db, baby_id)[request.food_id]
+
+
+@app.delete("/baby-profiles/{baby_id}/precautions/{food_id}", status_code=204)
+def correct_precaution(baby_id: int, food_id: int, db: Session = Depends(get_db),
+                       current_user: User = Depends(get_current_user)):
+    require_baby_owner(db, baby_id, current_user.user_id)
+    row = db.get(FoodPrecaution, (baby_id, food_id))
+    if not row:
+        raise HTTPException(404, "Catatan pembatasan tidak ditemukan.")
+    db.delete(row)
+    db.commit()
+
+
+@app.post("/recommendations/assess")
+def assess_candidate(request: ServingCheck, db: Session = Depends(get_db),
+                     current_user: User = Depends(get_current_user)):
+    baby = require_baby_owner(db, request.baby_id, current_user.user_id)
+    context, _, history = profile_context(db, baby)
+    food = db.get(FoodItem, request.food_id)
+    if not food:
+        raise HTTPException(404, "Bahan pangan tidak ditemukan.")
+    precautions = {} if context.get("safety_assessment") else load_precautions(db, request.baby_id)
+    result = assess_serving(context, history, precautions, food, request)
+    if result["recommendation_eligibility"] == "PASS":
+        if db.query(FoodItem).filter(func.lower(func.trim(FoodItem.name)) == food.name.lower()).count() != 1:
+            raise HTTPException(503, "Identitas bahan di katalog tidak unik. Pemeriksaan ditahan.")
+        result["nutrition_references"] = nutrition_references(food, history, precautions)
+    return result
+
+
 @app.get("/recommendations/search")
 def search_recommendation_candidates(
     baby_id: int,
@@ -255,389 +367,87 @@ def search_recommendation_candidates(
     top_n: int = 5,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    browse: bool = False,
 ):
-    if top_n < 1 or top_n > 22:
-        raise HTTPException(
-            status_code=400,
-            detail="top_n harus 1 sampai 22.",
-        )
-
-    baby = require_baby_owner(
-        db=db,
-        baby_id=baby_id,
-        user_id=current_user.user_id
-    )
-
-    if baby is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Profil bayi tidak ditemukan.",
-        )
-
-
-    # ======================================
-    # STAGE 1: WHO AGE ELIGIBILITY CHECK
-    # ======================================
-
-    birth_date = baby.birth_date
-
-    age_days = (
-        (date.today() - birth_date).days
-        if birth_date else None
-    )
-
-    age_assessment = evaluate_rules(age_days)
-
-
-    # ======================================
-    # STAGE 1A: GLOBAL EMERGENCY SAFETY GATE
-    # ======================================
-
-    safety_history = get_safety_food_history(
-        db=db,
-        baby_id=baby_id,
-    ) or []
-
-    emergency_foods = [
-        {
-            "food_id": item["food_id"],
-            "food_name": item["food_name"],
-        }
-        for item in safety_history
-        if item.get("history_status") == "tanda_bahaya_darurat"
-    ]
-
-    if emergency_foods:
-        return {
-            "baby_id": baby_id,
-            "baby_name": baby.nickname,
-            "age_days": age_days,
-            "age_assessment": age_assessment,
-            "query": q,
-
-            "total_candidates": 0,
-            "total_recommended": 0,
-            "total_not_recommended": 0,
-            "total_similarity_warning": 0,
-
-            "candidates": [],
-
-            "recommendation_status": (
-                "ditahan_oleh_safety_validator"
-            ),
-
-            "safety_assessment": {
-                "status": "tanda_bahaya_darurat",
-                "urgency": "darurat",
-                "requires_review": True,
-                "emergency_alert": True,
-
-                "affected_foods": emergency_foods,
-
-                "message": (
-                    "Riwayat respons memuat catatan tanda bahaya. "
-                    "Rekomendasi makanan dihentikan sementara."
-                ),
-
-                "recommended_action": (
-                    "Jangan berikan ulang pangan yang tercatat. "
-                    "Jika bayi sedang mengalami atau kembali mengalami "
-                    "kesulitan bernapas, pembengkakan lidah atau "
-                    "tenggorokan, pingsan, atau tidak responsif, segera "
-                    "cari pertolongan medis darurat. Konsultasikan "
-                    "dengan dokter sebelum mempertimbangkan pemberian "
-                    "ulang pangan tersebut."
-                ),
-            },
-
-            "message": (
-                "Rekomendasi LITTLEBITES ditahan karena riwayat "
-                "mencatat tanda bahaya. Diperlukan penilaian tenaga "
-                "kesehatan sebelum proses rekomendasi dilanjutkan."
-            ),
-
-            "medical_safety_confirmed": False,
-        }
-
-
-    # Hentikan proses jika pemeriksaan usia gagal.
-
-    if not age_assessment["can_continue"]:
-
-        return {
-            "baby_id": baby_id,
-            "baby_name": baby.nickname,
-
-            "age_days": age_days,
-
-            "age_assessment": age_assessment,
-
-            "total_candidates": 0,
-            "total_recommended": 0,
-            "total_not_recommended": 0,
-            "total_similarity_warning": 0,
-
-            "candidates": [],
-
-            "recommendation_status": (
-                "ditahan_oleh_rule_engine"
-            ),
-
-            "message": age_assessment["message"],
-
-            "medical_safety_confirmed": False
-        }
-
-    # ======================================
-    # STAGE 2: CONTINUE TO PERSONALIZATION
-    # ======================================
-
-
-    history = get_baby_food_history(
-        db=db,
-        baby_id=baby_id,
-    ) or {}
-
-    if not q.strip() and not history:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Masukkan kata kunci atau catat "
-                "riwayat pangan terlebih dahulu."
-            ),
-        )
-
-    candidates = recommend_personalized(
-        db=db,
-        baby_id=baby_id,
-        query=q,
-        top_n=top_n,
-    )
-
-    for candidate in candidates:
-
-        safety = check_food_safety(
-            db=db,
-            baby_id=baby_id,
-            food_id=candidate["food_id"],
-        )
-
-        candidate["history_safety_status"] = (
-            safety["status"]
-        )
-
-        candidate["history_safety_message"] = (
-            safety["message"]
-        )
-
-        # Keputusan berdasarkan riwayat langsung.
-        # Pangan yang sudah tercatat tidak boleh
-        # dianggap sebagai kandidat pangan baru.
-
-        already_recorded = (
-            candidate.get("personalization_status")
-            == "sudah_tercatat"
-        )
-
-        history_is_eligible = (
-            not already_recorded
-            and safety["status"] in {
-                "belum_ada_riwayat",
-                "tercatat_tanpa_reaksi",
-            }
-        )
-
-        candidate["eligible_for_recommendation"] = (
-            history_is_eligible
-        )
-
-        candidate["eligible_for_consideration"] = (
-            history_is_eligible
-        )
-
-        candidate["safety_status"] = safety["status"]
-
-        if already_recorded:
-
-            candidate["recommendation_decision"] = (
-                "sudah_tercatat"
-            )
-
-            candidate["safety_message"] = (
-                "Pangan ini sudah tercatat dalam riwayat bayi. "
-                "Periksa kembali catatan respons sebelumnya."
-            )
-
-        elif history_is_eligible:
-
-            candidate["recommendation_decision"] = (
-                "kandidat_untuk_dipertimbangkan"
-            )
-
-            candidate["safety_message"] = (
-                "Belum terdapat catatan respons langsung "
-                "yang perlu ditinjau untuk pangan ini. "
-                "Status ini bukan jaminan keamanan."
-            )
-
-        else:
-
-            candidate["recommendation_decision"] = (
-                "perlu_ditinjau_berdasarkan_riwayat"
-            )
-
-            candidate["safety_message"] = safety["message"]
-
-
-        # Informasi kemiripan tidak mengubah keputusan keamanan.
-        candidate["similarity_note"] = (
-            "Kemiripan komposisi gizi hanya menunjukkan "
-            "kesamaan nilai parameter gizi dalam dataset. "
-            "Kemiripan ini tidak membuktikan kesamaan protein "
-            "alergen dan tidak menentukan alergi."
-        )
-
-        food = db.query(FoodItem).filter(
-            FoodItem.food_id == candidate["food_id"]
-        ).first()
-
-        candidate["category"] = (
-            food.food_group
-            if food and food.food_group
-            else candidate.get(
-                "category",
-                "Kategori belum tersedia",
-            )
-        )
-
-    total_consideration = sum(
-        1 for item in candidates
-        if item["eligible_for_recommendation"]
-    )
-
-    total_history_warning = (
-        len(candidates) - total_consideration
-    )
-
-    total_similarity_warning = sum(
-        1 for item in candidates
-        if item.get("similarity_warning", False)
-    )
-
-
-    # ======================================
-    # STATUS MODE PERSONALISASI
-    # ======================================
-
-    has_personalized_candidates = any(
-        item.get("personalization_status") in {
-            "pencarian_dan_kemiripan_komposisi",
-            "kemiripan_dengan_pangan_tanpa_reaksi",
-        }
-        for item in candidates
-    )
-
-
-    # ======================================
-    # STATUS MODE PERSONALISASI
-    # ======================================
-
-    has_personalized_candidates = any(
-        item.get("personalization_status") in {
-            "pencarian_dan_kemiripan_komposisi",
-            "kemiripan_dengan_pangan_tanpa_reaksi",
-        }
-        for item in candidates
-    )
-
-    if total_consideration > 0:
-
-        if has_personalized_candidates:
-            recommendation_status = (
-                "kandidat_berhasil_dipersonalisasi"
-            )
-        else:
-            recommendation_status = (
-                "hasil_pencarian_tfidf"
-            )
-
-    elif candidates:
-
-        recommendation_status = (
-            "kandidat_ditemukan_dengan_peringatan"
-        )
-
-    else:
-
-        recommendation_status = "belum_ada_kandidat"
-
-
-    # ======================================
-    # PENJELASAN HASIL
-    # ======================================
-
-    if has_personalized_candidates:
-
-        result_message = (
-            "Pencarian menggunakan TF-IDF untuk menemukan "
-            "kandidat pangan. Cosine Similarity digunakan "
-            "untuk membandingkan komposisi gizi kandidat "
-            "dengan referensi pangan dalam riwayat bayi. "
-            "Safety Validator memeriksa catatan respons "
-            "langsung. Kemiripan gizi bukan bukti keamanan "
-            "atau alergi silang. Hasil tetap memerlukan "
-            "pertimbangan orang tua dan tenaga kesehatan."
-        )
-
-    elif candidates:
-
-        result_message = (
-            "Pencarian menggunakan TF-IDF berdasarkan "
-            "kata kunci. Hasil ini merupakan pencarian "
-            "kandidat dan belum menggunakan referensi "
-            "riwayat pangan untuk personalisasi. "
-            "Belum adanya catatan reaksi langsung bukan "
-            "jaminan keamanan pangan. Pertimbangkan "
-            "panduan tenaga kesehatan."
-        )
-
-    else:
-
-        result_message = (
-            "Belum ditemukan kandidat pangan yang sesuai "
-            "dengan pencarian dan kriteria sistem."
-        )
-
-
-    # ======================================
-    # FINAL RESPONSE
-    # ======================================
-
-    return {
-        "baby_id": baby_id,
-        "baby_name": baby.nickname,
-
-        "age_days": age_days,
-        "age_assessment": age_assessment,
-
-        "query": q,
-
-        "total_candidates": len(candidates),
-
-        "total_recommended": total_consideration,
-
-        "total_not_recommended": total_history_warning,
-
-        "total_similarity_warning": total_similarity_warning,
-
-        "candidates": candidates,
-
-        "recommendation_status": recommendation_status,
-
-        "message": result_message,
-
-        "medical_safety_confirmed": False,
+    if not 1 <= top_n <= 22:
+        raise HTTPException(400, "top_n harus 1 sampai 22.")
+    baby = require_baby_owner(db, baby_id, current_user.user_id)
+    context, records, history = profile_context(db, baby)
+    result = {
+        **context, "query": q.strip(), "candidates": [], "recorded_foods": [],
+        "total_candidates": 0, "total_recommended": 0, "total_not_recommended": 0,
+        "total_similarity_warning": 0,
     }
+    if "recommendation_status" in context:
+        return result
+
+    precautions = load_precautions(db, baby_id)
+    result.update(
+        precautions=list(precautions.values()), sources=SOURCES,
+        triggers=list(triggers_for_review(history, precautions).values()),
+    )
+    query = q.strip()
+    if not query and not history:
+        browse = True
+    matches = {
+        row["food_name"].casefold() for row in food_search_engine.search(query, top_n=22)
+    } if query else set()
+    for record in records:
+        name = record["food_name"].casefold()
+        if query and name not in matches and query.casefold() not in name:
+            continue
+        decision = history_decision(record)
+        if record["food_id"] in precautions:
+            decision.update(requires_review=True, recommended_action=precautions[record["food_id"]]["message"])
+        summary = {
+            key: decision[key] for key in (
+                "food_id", "food_name", "status", "message", "requires_review", "recommended_action"
+            )
+        }
+        statuses = record["response_statuses"]
+        summary["category"] = CATEGORY_MAPPING.get(record["food_name"])
+        summary["observations"] = {
+            "introductions": record["introduction_count"],
+            "missing": record["introductions_without_response"],
+            "no_reaction": statuses.count("tercatat_tanpa_reaksi"),
+            "review": statuses.count("perlu_ditinjau"),
+            "unclear": statuses.count("respons_belum_jelas"),
+        }
+        summary["protein_reference"] = protein_reference(record["food_name"], record.get("ingredients"))
+        result["recorded_foods"].append(summary)
+
+    # Agregasi yang sama untuk pemeriksaan darurat, riwayat, dan pemeringkatan.
+    try:
+        candidates = recommend_personalized(
+            db, baby_id, query, top_n, history=history, precautions=precautions,
+            browse_month=context["age_assessment"]["age_months"] if browse else None,
+        )
+    except CatalogUnavailable:
+        result.update(
+            recommendation_status="katalog_tidak_tersedia",
+            message="Katalog pangan belum tersedia atau memiliki data ganda. Hubungi pengelola.",
+        )
+        return result
+
+    if not candidates:
+        message = "Tidak ada bahan baru yang cocok."
+    elif browse and not query:
+        message = (
+            "Satu contoh per kelompok, bergilir tiap bulan untuk variasi belajar. "
+            "Bahan lain tetap bisa dicari. Rotasi ini tidak menentukan kapan suatu bahan boleh diberikan."
+        )
+    elif query:
+        message = "Hasil berdasarkan kecocokan nama atau kelompok pangan dengan kata kunci."
+    else:
+        message = "Bahan baru dari katalog diurutkan menurut nama."
+    result.update(
+        candidates=candidates,
+        total_candidates=len(candidates),
+        total_not_recommended=len(candidates),
+        recommendation_status="perlu_pemeriksaan_lanjutan" if candidates else "belum_ada_kandidat",
+        message=message,
+    )
+    return result
 
 
 # ======================================
@@ -727,6 +537,9 @@ def create_baby_profile(
     current_user: User = Depends(get_current_user)
 ):
 
+    if profile.birth_date > date.today():
+        raise HTTPException(422, "Tanggal lahir tidak boleh di masa depan.")
+
     new_profile = BabyProfile(
         user_id=current_user.user_id,
         nickname=profile.nickname,
@@ -795,6 +608,9 @@ def create_food_introduction(
             status_code=404,
             detail="Bahan pangan tidak ditemukan."
         )
+
+    if not baby.birth_date or not baby.birth_date <= introduction.introduction_date <= date.today():
+        raise HTTPException(422, "Tanggal pengenalan harus antara tanggal lahir dan hari ini.")
 
     new_introduction = FoodIntroduction(
         baby_id=introduction.baby_id,
@@ -883,7 +699,13 @@ def create_food_response(
     db.commit()
     db.refresh(new_response)
 
-    return new_response
+    assessment = classify_food_response_detail(new_response)
+    emergency = assessment["status"] == "tanda_bahaya_darurat"
+    return FoodResponseOutput.model_validate(new_response).model_copy(update={
+        "observed_response_status": assessment["status"],
+        "emergency_alert": emergency,
+        "recommended_action": EMERGENCY_ACTION if emergency else assessment["reason"],
+    })
 
 @app.get("/food-items")
 def get_food_items(db: Session = Depends(get_db)):
@@ -952,31 +774,31 @@ def inspect_baby_food_history(
     ]
 
 class ChatRequest(BaseModel):
-    message: str
+    message: str = Field(min_length=1, max_length=500)
+    baby_id: int
+    use_gemini: bool = False
 
 
 @app.post("/chat")
-def chat(request: ChatRequest):
-    prompt = f"""
-    Kamu adalah asisten MPASI LITTLEBITES.
-    Jawab dengan bahasa Indonesia yang sederhana dan ramah.
+def chat(request: ChatRequest, db: Session = Depends(get_db),
+         current_user: User = Depends(get_current_user)):
+    baby = require_baby_owner(db, request.baby_id, current_user.user_id)
+    if has_positive_keyword(" ".join(request.message.split()), EMERGENCY_KEYWORDS):
+        return {"reply": EMERGENCY_ACTION, "emergency_alert": True}
+    context, records, _ = profile_context(db, baby)
+    if context.get("safety_assessment"):
+        return {"reply": EMERGENCY_ACTION, "emergency_alert": True}
+    if not context["age_assessment"]["can_continue"]:
+        return {"reply": context["message"]}
+    if load_precautions(db, baby.baby_id):
+        return {"reply": "Ada pembatasan pangan pada profil ini. Ikuti arahan dokter untuk bahan terkait. Chat tidak dapat mengubah pembatasan.", "mode": "safety"}
+    if any(history_decision(row)["requires_review"] for row in records):
+        return {"reply": "Ada riwayat yang perlu ditinjau. Lengkapi catatan dan konsultasikan dengan dokter sebelum mencoba kembali pangan terkait."}
 
-    Berikan informasi umum tentang MPASI bayi usia 6-23 bulan.
-    Jangan mendiagnosis penyakit atau menggantikan tenaga kesehatan.
-    Jangan menyarankan makanan yang berisiko tersedak.
-    Jika pertanyaan menyangkut alergi berat, tersedak, atau kondisi darurat,
-    sarankan pengguna segera mencari bantuan medis.
-
-    Pertanyaan pengguna:
-    {request.message}
-    """
-
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt,
+    return education_reply(
+        request.message, context["age_assessment"]["guidance"], request.use_gemini
     )
 
-    return {"reply": response.text}
 
 @app.get("/recommendations/similarity-test")
 def similarity_test(

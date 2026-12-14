@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "checked": "2026-12-14",
+  "foods": {
+    "Telur Ayam": {
+      "species": "Gallus domesticus (G. gallus)",
+      "proteins": [
+        {
+          "code": "Gal d 1",
+          "name": "Ovomucoid",
+          "aid": 335
+        },
+        {
+          "code": "Gal d 2",
+          "name": "Ovalbumin",
+          "aid": 336
+        },
+        {
+          "code": "Gal d 3",
+          "name": "Ovotransferrin",
+          "aid": 337
+        },
+        {
+          "code": "Gal d 4",
+          "name": "Lysozyme C",
+          "aid": 338
+        }
+      ]
+    },
+    "Daging Ayam": {
+      "species": "Gallus domesticus (G. gallus)",
+      "proteins": [
+        {
+          "code": "Gal d 7",
+          "name": "Myosin light chain 1f",
+          "aid": 829
+        }
+      ]
+    },
+    "Kacang Tanah": {
+      "species": "Arachis hypogaea",
+      "proteins": [
+        {
+          "code": "Ara h 2",
+          "name": "Conglutin (2S albumin)",
+          "aid": 78
+        },
+        {
+          "code": "Ara h 6",
+          "name": "Conglutin (2S albumin)",
+          "aid": 82
+        }
+      ]
+    },
+    "Kacang Kedelai": {
+      "species": "Glycine max",
+      "proteins": [
+        {
+          "code": "Gly m 4",
+          "name": "Pathogenesis-related protein, PR-10, Bet v 1 family member",
+          "aid": 345
+        },
+        {
+          "code": "Gly m 5",
+          "name": "Beta-conglycinin (vicilin, 7S globulin)",
+          "aid": 346
+        },
+        {
+          "code": "Gly m 6",
+          "name": "Glycinin (legumin, 11S globulin)",
+          "aid": 347
+        }
+      ]
+    },
+    "Apel": {
+      "species": "Malus domestica",
+      "proteins": [
+        {
+          "code": "Mal d 1",
+          "name": "Pathogenesis-related protein, PR-10, Bet v 1 family member",
+          "aid": 425
+        },
+        {
+          "code": "Mal d 2",
+          "name": "Thaumatin-like protein",
+          "aid": 426
+        },
+        {
+          "code": "Mal d 3",
+          "name": "Non-specific lipid transfer protein type 1 (nsLTP1)",
+          "aid": 427
+        }
+      ]
+    },
+    "Wortel": {
+      "species": "Daucus carota",
+      "proteins": [
+        {
+          "code": "Dau c 1",
+          "name": "Pathogenesis-related protein, PR-10, Bet v 1 family member",
+          "aid": 271
+        },
+        {
+          "code": "Dau c 4",
+          "name": "Profilin",
+          "aid": 272
+        }
+      ]
+    },
+    "Kentang": {
+      "species": "Solanum tuberosum",
+      "proteins": [
+        {
+          "code": "Sola t 1",
+          "name": "Patatin",
+          "aid": 607
+        }
+      ]
+    },
+    "Pepaya": {
+      "species": "Carica papaya",
+      "proteins": [
+        {
+          "code": "Cari p 1",
+          "name": "endo-polygalacturonase",
+          "aid": 913
+        }
+      ]
+    },
+    "Jagung Segar": {
+      "species": "Zea mays",
+      "proteins": [
+        {
+          "code": "Zea m 8",
+          "name": "Class IV chitinase",
+          "aid": 887
+        },
+        {
+          "code": "Zea m 14",
+          "name": "Non-specific lipid transfer protein type 1 (nsLTP1)",
+          "aid": 658
+        }
+      ]
+    },
+    "Jeruk": {
+      "species": "Citrus sinensis",
+      "proteins": [
+        {
+          "code": "Cit s 1",
+          "name": "Germin-like protein",
+          "aid": 210
+        },
+        {
+          "code": "Cit s 2",
+          "name": "Profilin",
+          "aid": 211
+        }
+      ]
+    },
+    "Pisang": {
+      "species": "Musa acuminata",
+      "proteins": [
+        {
+          "code": "Mus a 1",
+          "name": "Profilin",
+          "aid": 445
+        },
+        {
+          "code": "Mus a 2",
+          "name": "Class 1 chitinase",
+          "aid": 446
+        }
+      ]
+    },
+    "Ikan Tuna": {
+      "species": "Thunnus albacares",
+      "proteins": [
+        {
+          "code": "Thu a 1",
+          "name": "Beta-parvalbumin",
+          "aid": 615
+        },
+        {
+          "code": "Thu a 2",
+          "name": "Beta-enolase",
+          "aid": 751
+        },
+        {
+          "code": "Thu a 3",
+          "name": "Aldolase A",
+          "aid": 752
+        }
+      ]
+    },
+    "Ikan Mujair": {
+      "species": "Oreochromis mossambicus",
+      "proteins": [
+        {
+          "code": "Ore m 4",
+          "name": "Tropomyosin",
+          "aid": 747
+        }
+      ]
+    }
+  }
+}

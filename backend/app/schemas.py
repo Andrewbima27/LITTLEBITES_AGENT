@@ -1,3 +1,4 @@
+from typing import Literal
 
 from datetime import date, datetime
 
@@ -68,6 +69,9 @@ class FoodResponseOutput(BaseModel):
     review_status: str
 
     recorded_at: datetime
+    observed_response_status: str | None = None
+    emergency_alert: bool | None = None
+    recommended_action: str | None = None
 
 
 class FoodIntroductionResponse(BaseModel):
@@ -91,3 +95,35 @@ class TokenResponse(BaseModel):
     user_id: int
     name: str
     role: str
+
+
+class PrecautionCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    food_id: int = Field(gt=0)
+    kind: Literal["suspected", "doctor_avoid_all_forms", "doctor_review"]
+    trigger_id: int | None = Field(default=None, gt=0)
+
+
+class TriggerCheck(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    trigger_id: int = Field(gt=0)
+    assessment: Literal["distinct", "clinician_guidance", "uncertain"]
+
+
+class ServingCheck(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    baby_id: int = Field(gt=0)
+    food_id: int = Field(gt=0)
+    ingredient_ids: list[int] | None = Field(default=None, max_length=22)
+    first_exposure: bool | None = None
+    ready: bool | None = None
+    allergy_clear: bool | None = None
+    trigger_checks: list[TriggerCheck] = Field(default_factory=list, max_length=22)
+    texture: bool | None = None
+    choking: bool | None = None
+    prepared: bool | None = None
+    hygiene: bool | None = None
+    supervised: bool | None = None

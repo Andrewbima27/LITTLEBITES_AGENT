@@ -197,3 +197,16 @@ class RecommendationItem(Base):
         "FoodItem",
         back_populates="recommendation_items"
     )
+
+
+class FoodPrecaution(Base):
+    """Laporan pengasuh per anak dan bahan, terpisah dari paparan dan diagnosis terverifikasi."""
+    __tablename__ = "food_precautions"
+
+    baby_id = Column(Integer, ForeignKey("baby_profiles.baby_id"), primary_key=True)
+    food_id = Column(Integer, ForeignKey("food_items.food_id"), primary_key=True)
+    kind = Column(String(30), nullable=False)
+    trigger_id = Column(Integer, ForeignKey("food_items.food_id"), nullable=True)
+    recorded_at = Column(DateTime, nullable=False, server_default=func.now())
+    food = relationship("FoodItem", foreign_keys=[food_id], lazy="joined")
+    trigger = relationship("FoodItem", foreign_keys=[trigger_id], lazy="joined")

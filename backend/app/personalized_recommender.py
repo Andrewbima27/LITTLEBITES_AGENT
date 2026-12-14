@@ -2,9 +2,14 @@
 import math
 
 from app.models import FoodItem
-from app.search_engine import food_search_engine
+from app.allergen_references import protein_reference
+from app.rule_engine import food_education
+from app.serving_safety import serving_note
+from app.search_engine import CATEGORY_MAPPING, food_search_engine
 from app.data_loader import get_food_composition
 from app.safety_validator import (
+    HistoryUnavailable,
+    load_precautions,
     get_baby_food_history as get_safety_food_history,
 )
 
@@ -32,7 +37,7 @@ MAX_CANDIDATES = 22
 # 1. RIWAYAT PANGAN BAYI
 # ==========================================
 
-def get_baby_food_history(db, baby_id):
+def get_baby_food_history(db, baby_id) -> dict[int, dict]:
     """
     Mengambil riwayat dari Safety Validator.
 
@@ -45,14 +50,22 @@ def get_baby_food_history(db, baby_id):
         baby_id=baby_id,
     )
 
-    if records is None:
-        return {}
+    return index_history(records)
+
+
+def index_history(records) -> dict[int, dict]:
+    if not isinstance(records, list):
+        raise HistoryUnavailable()
 
     history = {}
 
     for item in records:
 
+        if not isinstance(item, dict) or not {"food_id", "food_name", "history_status"} <= item.keys():
+            raise HistoryUnavailable()
         food_id = item["food_id"]
+        if food_id in history or not item["food_name"] or not item["history_status"]:
+            raise HistoryUnavailable()
 
         history[food_id] = {
             "food_id": food_id,
@@ -211,91 +224,59 @@ def nutrition_similarity(
 # 4. REKOMENDASI PERSONAL LITTLEBITES
 # ==========================================
 
+def nutrition_references(food, history, precautions):
+    """Konteks gizi hanya untuk sajian yang sudah lolos pemeriksaan."""
+    references = [
+        row["food_name"] for key, row in history.items()
+        if row["status"] == "tercatat_tanpa_reaksi" and key not in precautions
+        and row["food_name"] in food_search_engine.foods and not row.get("ingredients")
+    ]
+    if not references:
+        return []
+    vectors = {name: get_nutrition_vector(name) for name in food_search_engine.foods}
+    matches = []
+    for name in references:
+        score = nutrition_similarity(vectors[food.name], vectors[name], vectors)
+        if score > 0:
+            matches.append({"food_name": name, "similarity": score})
+    return sorted(matches, key=lambda item: -item["similarity"])
+
+
 def recommend_personalized(
     db,
     baby_id,
     query="",
     top_n=5,
+    *,
+    history=None,
+    browse_month=None,
+    precautions=None,
 ):
-    """
-    Sistem rekomendasi LITTLEBITES.
-
-    Metode:
-    1. TF-IDF untuk pencarian pangan.
-    2. Cosine Similarity untuk kemiripan komposisi gizi.
-    3. Riwayat tanpa reaksi sebagai referensi pemeringkatan.
-    4. Riwayat yang perlu ditinjau sebagai informasi pembanding.
-    5. Safety Validator untuk pemeriksaan riwayat langsung.
-
-    Cosine Similarity tidak menentukan alergi.
-    """
-
+    """Daftar eksplorasi belum dinilai. Urutan hanya menurut pencarian atau variasi bulanan."""
     query = str(query or "").strip()
 
-    history = get_baby_food_history(
-        db=db,
-        baby_id=baby_id,
-    ) or {}
-
-    foods = db.query(FoodItem).all()
-
-    if not foods:
+    if history is None:
+        history = get_baby_food_history(db, baby_id)
+    if not isinstance(history, dict):
+        raise HistoryUnavailable()
+    if any(item["status"] == "tanda_bahaya_darurat" for item in history.values()):
         return []
 
-    # ======================================
-    # A. MEMBUAT VEKTOR SELURUH PANGAN
-    # ======================================
-
-    nutrition_vectors = {
-        food.name: get_nutrition_vector(food.name)
-        for food in foods
-    }
-
-    food_by_id = {
-        food.food_id: food
-        for food in foods
-    }
-
-    # ======================================
-    # B. REFERENSI TANPA REAKSI
-    # ======================================
-
-    tolerated_foods = [
-        food_by_id[item["food_id"]]
-        for item in history.values()
-        if (
-            item["status"] == "tercatat_tanpa_reaksi"
-            and item["food_id"] in food_by_id
-        )
+    # Hanya komoditas yang dapat dihubungkan ke dataset dan jurnal SQL.
+    names = {name.casefold(): name for name in food_search_engine.foods}
+    foods = [
+        food for food in db.query(FoodItem).all()
+        if food.name.strip().casefold() in names
     ]
-
-    has_usable_tolerated_reference = any(
-        len(nutrition_vectors.get(food.name, {})) >= 3
-        for food in tolerated_foods
-    )
-
-    if not query and not has_usable_tolerated_reference:
-        return []
-
-    # ======================================
-    # C. REFERENSI PERLU DITINJAU
-    # ======================================
-
-    concerning_foods = [
-        food_by_id[item["food_id"]]
-        for item in history.values()
-        if (
-            item["status"] in {
-                "perlu_ditinjau",
-                "tanda_bahaya_darurat",
-            }
-            and item["food_id"] in food_by_id
-        )
-    ]
-
-    # ======================================
-    # D. PENCARIAN TF-IDF
-    # ======================================
+    keys = {food.name.strip().casefold() for food in foods}
+    if not foods or len(keys) != len(foods):
+        raise CatalogUnavailable()
+    if precautions is None:
+        precautions = load_precautions(db, baby_id)
+    # Keluarkan bahan yang dibatasi sebelum pemilihan referensi maupun pemeringkatan.
+    foods = [food for food in foods if food.food_id not in precautions]
+    recorded_names = {item["food_name"].strip().casefold() for item in history.values()}
+    browsing = browse_month is not None and not query
 
     search_results = {}
 
@@ -313,31 +294,6 @@ def recommend_personalized(
         }
 
     # ======================================
-    # REFERENSI PANGAN YANG DICARI
-    # ======================================
-
-    query_reference_food = next(
-        (
-            food for food in foods
-            if food.name.casefold() == query.casefold()
-        ),
-        None,
-    )
-
-    query_reference_is_tolerated = False
-
-    if query_reference_food:
-
-        reference_history = history.get(
-            query_reference_food.food_id
-        )
-
-        query_reference_is_tolerated = (
-            reference_history is not None
-            and reference_history["status"]
-            == "tercatat_tanpa_reaksi"
-        )
-
     recommendations = []
 
     # ======================================
@@ -346,352 +302,71 @@ def recommend_personalized(
 
     for food in foods:
 
-        food_key = food.name.casefold()
+        food_key = food.name.strip().casefold()
 
-        history_item = history.get(food.food_id)
-
-        # Makanan yang sudah tercatat tetap dikeluarkan
-        # dari kandidat rekomendasi baru.
-        #
-        # Namun, makanan tersebut dapat ditampilkan
-        # sebagai informasi riwayat jika dicari langsung.
-
-        # Pangan yang sudah memiliki riwayat
-        # tidak dimasukkan sebagai kandidat baru.
-        if history_item is not None:
+        if food.food_id in history or food_key in recorded_names:
+            continue
+        query_score = float(search_results.get(food_key, 0.0))
+        if query and query_score <= 0:
             continue
 
-
-        query_score = float(
-            search_results.get(food_key, 0.0)
-        )
-
-        # Jika pengguna melakukan pencarian,
-        # hanya tampilkan hasil yang ditemukan TF-IDF.
-
-        candidate_vector = nutrition_vectors.get(
-            food.name,
-            {},
-        )
-
-        # ==================================
-        # F. KEMIRIPAN DENGAN REFERENSI POSITIF
-        # ==================================
-
-        composition_score = 0.0
-        positive_matches = []
-
-        for tolerated_food in tolerated_foods:
-
-            reference_vector = nutrition_vectors.get(
-                tolerated_food.name,
-                {},
-            )
-
-            similarity = nutrition_similarity(
-                candidate_vector,
-                reference_vector,
-                nutrition_vectors,
-            )
-
-            if similarity > 0:
-
-                positive_matches.append({
-                    "food_name": tolerated_food.name,
-                    "similarity": similarity,
-                })
-
-            composition_score = max(
-                composition_score,
-                similarity,
-            )
-
-        # ==================================
-        # G. KEMIRIPAN DENGAN REFERENSI NEGATIF
-        # ==================================
-
-        reaction_similarity = 0.0
-        concerning_matches = []
-
-        for concerning_food in concerning_foods:
-
-            reference_vector = nutrition_vectors.get(
-                concerning_food.name,
-                {},
-            )
-
-            similarity = nutrition_similarity(
-                candidate_vector,
-                reference_vector,
-                nutrition_vectors,
-            )
-
-            if similarity > 0:
-
-                concerning_matches.append({
-                    "food_name": concerning_food.name,
-                    "similarity": similarity,
-                })
-
-            reaction_similarity = max(
-                reaction_similarity,
-                similarity,
-            )
-
-        # ======================================
-        # FILTER KANDIDAT TANPA REFERENSI POSITIF
-        # ======================================
-
-        # Pada rekomendasi otomatis, kandidat wajib
-        # memiliki kemiripan dengan referensi positif.
-        # Kemiripan bukan bukti keamanan pangan.
-
-        if not query and composition_score <= 0:
-            continue
-
-        # ======================================
-        # FILTER BERDASARKAN REFERENSI PENCARIAN
-        # ======================================
-
-        # Jika pangan yang dicari sudah tercatat
-        # tanpa reaksi, kandidat wajib memiliki
-        # kemiripan komposisi gizi yang dapat dihitung.
-
-        if query_reference_is_tolerated:
-
-            if composition_score <= 0:
-                continue
-
-        # Jika tidak menggunakan referensi positif,
-        # pencarian mengikuti hasil TF-IDF.
-
-        elif query and query_score <= 0:
-
-            continue
-
-        concerning_matches.sort(
-            key=lambda item: item["similarity"],
-            reverse=True,
-        )
-
-        positive_matches.sort(
-            key=lambda item: item["similarity"],
-            reverse=True,
-        )
-
-        # ==================================
-        # H. PENANDA KEMIRIPAN KOMPOSISI
-        # ==================================
-
-        similarity_warning = (
-            reaction_similarity >= SIMILARITY_DISPLAY_THRESHOLD
-        )
-
-        similarity_warning_references = [
-            item["food_name"]
-            for item in concerning_matches
-            if (
-                item["similarity"]
-                >= SIMILARITY_DISPLAY_THRESHOLD
-            )
-        ]
-
-
-        # ==================================
-        # I. SKOR PEMERINGKATAN
-        # ==================================
-
-        # TF-IDF menjadi prioritas utama ketika
-        # pengguna memasukkan kata kunci pencarian.
-        #
-        # Cosine Similarity digunakan sebagai
-        # pembeda tambahan ketika skor pencarian sama.
-        #
-        # Jika tidak ada query, gunakan kemiripan
-        # dengan pangan yang tercatat tanpa reaksi.
-        #
-        # Kedua skor tidak digabungkan menggunakan
-        # bobot arbitrer.
-
-        if query:
-
-            final_score = query_score
-
-            if composition_score > 0:
-
-                personalization_status = (
-                    "pencarian_dan_kemiripan_komposisi"
-                )
-
-            else:
-
-                personalization_status = (
-                    "pencarian_tfidf"
-                )
-
-        elif composition_score > 0:
-
-            final_score = composition_score
-
-            personalization_status = (
-                "kemiripan_dengan_pangan_tanpa_reaksi"
-            )
-
+        if browsing:
+            mode, reason = "contoh_bulanan", "Contoh bergilir dari kelompok pangan ini."
+        elif query:
+            mode, reason = "pencarian_tfidf", "Nama atau kelompok sesuai pencarian."
         else:
-
-            final_score = 0.0
-
-            personalization_status = (
-                "belum_ada_referensi_positif"
-            )
-
-
-        # ==================================
-        # J. KEPUTUSAN BERDASARKAN RIWAYAT
-        # ==================================
-
-        safety_status = "belum_ada_riwayat"
-
-        safety_message = (
-            "Belum terdapat catatan respons langsung "
-            "untuk kandidat pangan ini. Status tersebut "
-            "bukan jaminan keamanan pangan."
-        )
-
-        # Kandidat baru tetap dapat dipertimbangkan.
-        # Kemiripan komposisi tidak mengubah status ini.
-        eligible = True
-
-        recommendation_decision = (
-            "kandidat_untuk_dipertimbangkan"
-        )
-
-        # ==================================
-        # K. MENYIMPAN HASIL
-        # ==================================
+            mode, reason = "katalog", "Belum ada catatan pemberian bahan ini."
 
         recommendations.append({
-
             "food_id": food.food_id,
-
             "food_name": food.name,
-
-            "category": getattr(
-                food,
-                "food_group",
-                "Kategori belum tersedia",
+            "education": food_education(names[food_key]),
+            "protein_reference": protein_reference(names[food_key], food.ingredients),
+            "serving_note": serving_note(names[food_key], history, precautions),
+            "category": CATEGORY_MAPPING.get(names[food_key], food.food_group or "Lainnya"),
+            "query_similarity": query_score,
+            "composition_similarity": None,
+            "history_similarity": None,
+            "similarity_score": query_score,
+            "ranking_score": query_score,
+            "personalization_status": mode,
+            "history_reference": [],
+            "positive_similarity_details": [],
+            "safety_status": "belum_ada_riwayat",
+            "safety_message": (
+                "Belum ada catatan paparan langsung. Kesiapan, tekstur, risiko tersedak, "
+                "pengolahan, kebersihan dan alergen belum dapat dipastikan."
             ),
-
-            # Skor pencarian TF-IDF.
-            "query_similarity": round(
-                query_score,
-                6,
-            ),
-
-            # Kemiripan dengan makanan tanpa reaksi.
-            "composition_similarity": round(
-                composition_score,
-                6,
-            ),
-
-            "history_similarity": round(
-                composition_score,
-                6,
-            ),
-
-            # Kemiripan dengan makanan yang perlu ditinjau.
-            "reaction_similarity": round(
-                reaction_similarity,
-                6,
-            ),
-
-            # Skor untuk pengurutan kandidat.
-            "similarity_score": round(
-                float(final_score),
-                6,
-            ),
-
-            "ranking_score": round(
-                float(final_score),
-                6,
-            ),
-
-            "personalization_status": (
-                personalization_status
-            ),
-
-            "history_reference": [
-                item.name
-                for item in tolerated_foods
-            ],
-
-            "positive_similarity_details": (
-                positive_matches
-            ),
-
-            "concerning_reference": [
-                item.name
-                for item in concerning_foods
-            ],
-
-            "concerning_similarity_details": (
-                concerning_matches
-            ),
-
-            # Hanya informasi kemiripan.
-            "similarity_warning": similarity_warning,
-
-            "similarity_warning_references": (
-                similarity_warning_references
-            ),
-
-            # Keputusan berdasarkan riwayat langsung.
-            "eligible_for_recommendation": eligible,
-
-            "recommendation_decision": (
-                recommendation_decision
-            ),
-
-            "safety_status": safety_status,
-
-            "safety_message": safety_message,
-
-            "similarity_note": (
-                "Kemiripan komposisi gizi hanya menunjukkan "
-                "kesamaan nilai parameter gizi dalam dataset. "
-                "Nilai tersebut tidak mengidentifikasi protein "
-                "alergen, tidak membuktikan alergi silang, "
-                "dan bukan diagnosis medis."
-            ),
-
-            "safety_note": (
-                "Status pangan didasarkan pada riwayat "
-                "pengamatan pengasuh. Kandidat yang belum "
-                "memiliki riwayat tidak otomatis dinyatakan aman."
-            ),
+            "recommendation_eligibility": "REVIEW",
+            "eligible_for_recommendation": False,
+            "eligible_for_consideration": False,
+            "recommendation_decision": "perlu_pemeriksaan_lanjutan",
+            "reason": reason,
         })
 
-    # ======================================
-    # L. PENGURUTAN KANDIDAT
-    # ======================================
+    recommendations.sort(key=lambda item: (
+        -item["ranking_score"], item["food_name"].casefold()
+    ))
+    if browsing:
+        recommendations = monthly_examples(recommendations, browse_month)
+    return recommendations[:max(1, min(top_n, MAX_CANDIDATES))]
 
-    recommendations.sort(
-        key=lambda item: (
-            0 if (
-                query
-                and item["food_name"].casefold() == query.casefold()
-                and item.get("personalization_status") == "sudah_tercatat"
-            ) else 1,
 
-            -item["ranking_score"],
-            -item["composition_similarity"],
-            item["food_name"].casefold(),
-        )
-    )
+class CatalogUnavailable(Exception):
+    """Katalog kosong atau identitas pangan ganda."""
 
-    return recommendations[
-        :max(1, min(top_n, MAX_CANDIDATES))
-    ]
+
+def monthly_examples(items, age_months):
+    """Variasi tampilan saja. Tidak menetapkan usia minimum suatu bahan."""
+    groups = {}
+    for item in items:
+        group = item["category"]
+        if group.startswith("pangan hewani"):
+            group = "pangan hewani"
+        groups.setdefault(group, []).append(item)
+    # Beri setiap kelompok satu tempat. Urutan dalam kelompok mengikuti ranking.
+    offset = max(0, age_months - 6)
+    return [group[offset % len(group)] for group in groups.values()]
 
 
 # ==========================================
@@ -737,7 +412,7 @@ def compare_food_similarity(
         }
 
     nutrition_vectors = {
-        food.name: get_nutrition_vector(food.name)
+        food.name: get_nutrition_vector(food.name.strip())
         for food in foods
     }
 

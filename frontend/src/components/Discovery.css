@@ -1,0 +1,111 @@
+.lb-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: #edf5ec;
+  color: #264a37;
+  border-radius: 16px;
+  padding: 18px;
+  font-size: 15px;
+  line-height: 1.55;
+  margin-bottom: 18px;
+}
+.lb-notice.hold { background: #fff1d9; color: #70430d; }
+.lb-notice.urgent { background: #ffe8e4; color: #811a15; border: 2px solid #aa3329; }
+.lb-notice svg { flex-shrink: 0; }
+.lb-notice a { color: inherit; font-size: 13px; text-decoration: underline; }
+.lb-notice h2, .lb-discovery h2 { font-size: 21px; line-height: 1.3; }
+.lb-notice p { margin: 4px 0; }
+.lb-discovery { display: grid; gap: 22px; }
+.lb-discovery > * { min-width: 0; }
+.lb-discovery h3 { margin-top: 6px; font-size: 18px; }
+.lb-discovery p, .lb-feedback, .lb-reference-library > p {
+  margin: 8px 0 14px;
+  line-height: 1.6;
+  font-size: 15px;
+  color: #475c53;
+}
+.lb-discovery .lb-notice p { color: inherit; margin: 4px 0; }
+.lb-discovery article span { font-size: 13px; font-weight: 600; color: #516852; }
+.lb-discovery article.warning span { color: #973526; }
+.lb-discovery .lb-text-button { font-size: 14px; color: #365d43; }
+.lb-reference-library { margin: 24px 0; }
+.lb-reference-library summary { cursor: pointer; font-size: 16px; font-weight: 600; }
+.lb-discovery .lb-candidate-input-row { display: flex; flex-wrap: wrap; }
+.lb-discovery .lb-search-field { flex: 1 1 220px; min-width: 0; }
+.lb-discovery h2, .lb-notice { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .lb-discovery .lb-candidate-grid { grid-template-columns: 1fr; }
+}
+.lb-stage {
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--lb-green-soft);
+  color: var(--lb-green-deep);
+}
+.lb-stage h2 { margin-top: 6px; }
+.lb-discovery a { font-size: 14px; color: #365d43; text-decoration: underline; }
+.lb-precautions { border-bottom: 1px solid var(--lb-border); padding-bottom: 20px; }
+.lb-precautions summary, .lb-serving summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: #305740;
+  padding: 12px 0;
+}
+.lb-precautions form { display: grid; gap: 14px; max-width: 640px; }
+.lb-discovery select {
+  color: #264a37;
+  width: 100%;
+  border: 1px solid #a3b9ad;
+  border-radius: 10px;
+  padding: 10px 6px;
+  font: inherit;
+  background: white;
+}
+.lb-serving { margin-top: 12px; border-top: 1px solid var(--lb-border); }
+.lb-serving fieldset {
+  display: grid;
+  gap: 14px;
+  padding: 0;
+  margin: 12px 0;
+  border: 0;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.lb-serving fieldset p { margin: 0; font-size: inherit; }
+.lb-serving label { display: flex; gap: 9px; align-items: flex-start; min-width: 0; }
+.lb-serving label.lb-form-group { flex-direction: column; margin: 0; }
+.lb-serving .lb-yes-no { flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.lb-serving .lb-yes-no select { width: auto; }
+.lb-serving input[type="checkbox"] { width: 18px; height: 18px; flex-shrink: 0; accent-color: #305740; }
+.lb-serving legend { margin-bottom: 10px; font-weight: 650; }
+.lb-ingredients { display: grid; gap: 10px; max-height: 168px; overflow: auto; }
+.lb-sources { display: flex; gap: 6px 16px; margin-top: 10px; flex-wrap: wrap; }
+.lb-discovery .lb-sources a { color: inherit; font-size: 13px; }
+.lb-shortlist { margin-bottom: 18px; }
+.lb-shortlist ol { padding-left: 20px; line-height: 1.75; }
+.lb-shortlist a { font-weight: 700; }
+.lb-discovery .lb-candidate-card { scroll-margin-top: 90px; }
+.lb-proteins { margin-top: 12px; padding: 12px; border-radius: 12px; background: #f4f7f2; overflow-wrap: anywhere; }
+.lb-proteins summary { cursor: pointer; font-size: 14px; font-weight: 650; color: #305740; }
+.lb-proteins ul { padding-left: 18px; font-size: 14px; line-height: 1.65; }
+.lb-proteins a { font-weight: 700; }
+.lb-progress-panel { margin: 18px 0; color: #254835; }
+.lb-progress-panel h2 { margin: 6px 0; font-size: 22px; }
+.lb-progress-panel h3 { font-size: 16px; margin: 20px 0 12px; }
+.lb-progress-panel p { font-size: 14px; line-height: 1.6; margin: 10px 0; }
+.lb-counts { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(145px,100%),1fr)); gap: 10px; }
+.lb-counts div { padding: 14px; background: #eef5ed; border-radius: 14px; font-size: 14px; }
+.lb-counts div:nth-child(2) { background: #fff1df; color: #75421a; }
+.lb-counts strong { display: block; font-size: 26px; margin-bottom: 4px; }
+.lb-month { display: flex; align-items: center; gap: 10px; font-size: 13px; margin: 6px 0; }
+.lb-month progress { flex: 1; min-width: 20px; accent-color: #427754; }
+.lb-map-root { display: grid; background: #31523d; color: white; padding: 12px; border-radius: 12px; }
+.lb-map-root em { font-size: 13px; }
+.lb-proteins ul.lb-map { border-left: 2px solid #8fac95; margin: 0 0 12px 14px; padding: 8px 0 0 15px; list-style: none; }
+.lb-map li { position: relative; padding: 8px; border-radius: 9px; background: white; margin-top: 5px; }
+.lb-map li::before { content: ''; position: absolute; top: 18px; left: -15px; width: 15px; border-top: 2px solid #8fac95; }
+.lb-steps summary { cursor: pointer; font-weight: 650; }
+.lb-steps ol { padding-left: 18px; margin: 10px 0; font-size: 13px; }
+.lb-steps a { display: block; }

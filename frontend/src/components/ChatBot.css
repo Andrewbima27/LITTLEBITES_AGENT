@@ -113,3 +113,17 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.chat-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 18px;
+  color: #42574a;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.chat-consent input { margin-top: 3px; }
+.chat-message footer { font-size: 12px; margin-top: 10px; }
+.chat-message a { color: inherit; text-decoration: underline; }
+.chat-message [role="alert"] { color: #811a15; }

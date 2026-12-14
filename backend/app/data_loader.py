@@ -1,3 +1,4 @@
+from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -8,6 +9,7 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 DATASET_PATH = BASE_DIR / "dataset" / "food_dataset_bapanas_gabungan.xlsx"
 
 
+@lru_cache(maxsize=1)
 def load_food_data():
     if not DATASET_PATH.exists():
         raise FileNotFoundError(

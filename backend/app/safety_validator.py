@@ -1,12 +1,13 @@
 import re
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models import (
     BabyProfile,
     FoodItem,
     FoodIntroduction,
     FoodResponse,
+    FoodPrecaution,
 )
 
 
@@ -47,6 +48,7 @@ NO_REACTION_PHRASES = {
 }
 
 SYMPTOM_KEYWORDS = {
+    "alergi",
     "gatal",
     "ruam",
     "biduran",
@@ -73,7 +75,13 @@ SYMPTOM_KEYWORDS = {
 }
 
 EMERGENCY_KEYWORDS = {
+    "anafilaksis",
+    "anafilaktik",
     "sesak",
+    "tidak bisa bernapas",
+    "tidak bisa bernafas",
+    "kesulitan bernapas",
+    "kesulitan bernafas",
     "sulit bernapas",
     "susah bernapas",
     "sulit bernafas",
@@ -94,6 +102,8 @@ EMERGENCY_KEYWORDS = {
     "sulit menelan",
     "bengkak tenggorokan",
     "bengkak lidah",
+    "pembengkakan lidah",
+    "pembengkakan tenggorokan",
     "tidak merespons",
     "tidak merespon",
     "kulit membiru",
@@ -116,162 +126,37 @@ SEVERE_VALUES = {
     "severe",
 }
 
+# Negasi berlaku dalam satu klausa dan satu kolom pengamatan saja.
+CLAUSE_BREAK = re.compile(
+    r"[,;.!?\n]|\b(?:tetapi|namun|tapi|sedangkan|melainkan|malah|justru|lalu|kemudian)\b"
+)
 NEGATION_PATTERN = re.compile(
-    r"\b(?:tidak|tak|ga|gak|nggak|enggak|belum|bukan)\b"
-    r"(?:\s+\w+){0,4}\s*$"
+    r"\b(?:tidak|tak|ga|gak|nggak|enggak|belum|tanpa)"
+    r"(?:\s+(?:ada|muncul|mengalami|terlihat|menunjukkan|timbul|disertai|terjadi))?\s*$"
+)
+UNCERTAINTY = re.compile(
+    r"\b(?:(?:belum|tidak|kurang|gak|nggak) (?:yakin|jelas|tahu|pasti|diketahui|"
+    r"(?:dapat |bisa )?dipastikan)|mungkin|sepertinya|ragu)\b"
+)
+EMERGENCY_ACTION = (
+    "Jika tanda bahaya sedang terjadi atau muncul kembali, segera ke IGD "
+    "atau hubungi layanan gawat darurat setempat. Jangan menunggu jawaban chat. "
+    "Jangan berikan ulang pangan yang dicurigai tanpa arahan dokter."
 )
 
 
-# ==========================================
-# 2. NORMALISASI TEKS
-# ==========================================
-
 def normalize_text(value):
-
-    if value is None:
-        return ""
-
-    return " ".join(
-        str(value).lower().strip().split()
-    )
-
-NEGATION_CUES = {
-    "tidak ada",
-    "tidak muncul",
-    "tidak mengalami",
-    "tidak terlihat",
-    "tidak menunjukkan",
-    "tidak timbul",
-    "belum ada",
-    "tidak disertai",
-    "tanpa",
-    "ga ada",
-    "gak ada",
-    "nggak ada",
-    "enggak ada",
-}
-
-UNCERTAINTY_PHRASES = {
-    "belum yakin",
-    "tidak yakin",
-    "belum dapat dipastikan",
-    "belum jelas",
-    "belum diketahui",
-}
-
-
-def has_unnegated_keyword(text, keywords):
-
-    text = normalize_text(text)
-
-    clauses = re.split(
-        r"[,;.!?]|\b(?:tetapi|namun|tapi|melainkan)\b",
-        text
-    )
-
-    for clause in clauses:
-
-        for keyword in keywords:
-
-            start = 0
-
-            while True:
-
-                index = clause.find(keyword, start)
-
-                if index == -1:
-                    break
-
-                prefix = clause[:index]
-
-                is_negated = any(
-                    cue in prefix
-                    for cue in NEGATION_CUES
-                )
-
-                if not is_negated:
-                    return True
-
-                start = index + len(keyword)
-
-    return False
+    return " ".join(str(value or "").lower().split())
 
 
 def has_positive_keyword(text, keywords):
-
-    contrast_words = {
-        "tapi",
-        "tetapi",
-        "namun",
-        "sedangkan",
-        "malah",
-        "justru",
-    }
-
-    for keyword in keywords:
-
-        for match in re.finditer(
-            re.escape(keyword),
-            text
-        ):
-
-            prefix = text[
-                max(0, match.start() - 45):
-                match.start()
-            ]
-
-            negation = NEGATION_PATTERN.search(prefix)
-
-            if negation:
-
-                negated_tail = prefix[
-                    negation.start():
-                ]
-
-                has_contrast = any(
-                    word in negated_tail.split()
-                    for word in contrast_words
-                )
-
-                has_sentence_break = bool(
-                    re.search(r"[.!?;]\s*$", prefix)
-                )
-
-                if not has_contrast and not has_sentence_break:
-                    continue
-
-            return True
-
-    return False
-
-def has_negated_keyword(text, keywords):
-
-    text = normalize_text(text)
-
-    clauses = re.split(
-        r"[,;.!?]|\b(?:tetapi|namun|tapi|melainkan)\b",
-        text
-    )
-
-    for clause in clauses:
-
+    for clause in CLAUSE_BREAK.split(text.lower()):
         for keyword in keywords:
-
-            for match in re.finditer(
-                re.escape(keyword),
-                clause
-            ):
-
-                prefix = clause[:match.start()]
-
-                if NEGATION_PATTERN.search(prefix):
+            for match in re.finditer(r"\b" + re.escape(keyword) + r"\b", clause):
+                if not NEGATION_PATTERN.search(clause[:match.start()]):
                     return True
-
     return False
 
-# ==========================================
-# 3. KLASIFIKASI RESPONS PANGAN
-# ==========================================
 
 def classify_food_response_detail(response):
     """
@@ -297,9 +182,7 @@ def classify_food_response_detail(response):
         response.severity
     )
 
-    combined_text = (
-        observed + " " + caregiver_notes
-    ).strip()
+    combined_text = "; ".join((observed, caregiver_notes))
 
     review_status = normalize_text(
         response.review_status
@@ -369,12 +252,7 @@ def classify_food_response_detail(response):
     )
 
     symptom_text = has_positive_keyword(
-        combined_text,
-        SYMPTOM_KEYWORDS,
-    )
-
-    negated_symptom_text = has_negated_keyword(
-        combined_text,
+        re.sub(r"\breaksi alergi\b", "alergi", combined_text),
         SYMPTOM_KEYWORDS,
     )
 
@@ -406,14 +284,15 @@ def classify_food_response_detail(response):
         for phrase in NO_REACTION_PHRASES
     )
 
-    if (
-        explicit_no_reaction
-        or (
-            negated_symptom_text
-            and not symptom_text
-        )
-    ):
+    if UNCERTAINTY.search(combined_text) or "?" in combined_text:
+        return {
+            "status": "respons_belum_jelas",
+            "urgency": "tidak_diketahui",
+            "reason": "Catatan masih mengandung ketidakpastian. Mohon klarifikasi.",
+        }
 
+    # Penyangkalan satu gejala saja tidak menyingkirkan gejala lain.
+    if explicit_no_reaction:
         return {
             "status": "tercatat_tanpa_reaksi",
             "urgency": "normal",
@@ -448,10 +327,35 @@ def classify_food_response(response: FoodResponse) -> str:
 # 4. AGREGASI RIWAYAT PANGAN BAYI
 # ==========================================
 
+class HistoryUnavailable(Exception):
+    """Riwayat tidak dapat dipastikan, jangan lanjutkan rekomendasi."""
+
+
+PRECAUTIONS = {
+    "suspected": ("REVIEW", "Dugaan pemicu dari pengasuh. Jangan berikan ulang tanpa penilaian dokter."),
+    "doctor_review": ("REVIEW", "Pengasuh melaporkan arahan dokter untuk meninjau bahan atau bentuk tertentu. Klarifikasi sebelum pemberian."),
+    "doctor_avoid_all_forms": ("BLOCK", "Pengasuh melaporkan diagnosis dan arahan dokter untuk menghindari bahan ini dalam semua bentuk. Ikuti arahan dokter."),
+}
+
+
+def load_precautions(db, baby_id):
+    result = {}
+    for row in db.query(FoodPrecaution).filter_by(baby_id=baby_id):
+        if not row.food or (row.trigger_id and not row.trigger) or row.kind not in PRECAUTIONS:
+            raise HistoryUnavailable()
+        decision, message = PRECAUTIONS[row.kind]
+        result[row.food_id] = {
+            "food_id": row.food_id, "food_name": row.food.name, "kind": row.kind,
+            "trigger_id": row.trigger_id, "trigger_name": row.trigger.name if row.trigger else None,
+            "decision": decision, "message": message, "recorded_at": row.recorded_at,
+        }
+    return result
+
+
 def get_baby_food_history(
     db: Session,
     baby_id: int,
-):
+) -> list[dict] | None:
     """
     Menggabungkan seluruh riwayat pengenalan
     pangan dan respons untuk satu bayi.
@@ -464,22 +368,20 @@ def get_baby_food_history(
     if baby is None:
         return None
 
-    introductions = db.query(
-        FoodIntroduction
-    ).filter(
-        FoodIntroduction.baby_id == baby_id
-    ).all()
-
+    introductions = (
+        db.query(FoodIntroduction)
+        .options(
+            selectinload(FoodIntroduction.food),
+            selectinload(FoodIntroduction.responses),
+        )
+        .filter(FoodIntroduction.baby_id == baby_id)
+        .all()
+    )
     history = {}
-
     for introduction in introductions:
-
-        food = db.query(FoodItem).filter(
-            FoodItem.food_id == introduction.food_id
-        ).first()
-
+        food = introduction.food
         if food is None:
-            continue
+            raise HistoryUnavailable("Referensi pangan tidak ditemukan.")
 
         if food.food_id not in history:
 
@@ -498,14 +400,11 @@ def get_baby_food_history(
 
         item["introduction_count"] += 1
 
-        responses = db.query(
-            FoodResponse
-        ).filter(
-            FoodResponse.introduction_id
-            == introduction.introduction_id
-        ).order_by(
-            FoodResponse.recorded_at.desc()
-        ).all()
+        responses = sorted(
+            introduction.responses,
+            key=lambda row: (row.recorded_at, row.response_id),
+            reverse=True,
+        )
 
         if not responses:
 
@@ -670,6 +569,23 @@ def check_food_safety(
         baby_id,
     )
 
+    if history is None:
+        raise HistoryUnavailable()
+
+    emergency = next((row for row in history if row["history_status"] == "tanda_bahaya_darurat"), None)
+    if emergency:
+        return {**history_decision(emergency), "recommendation_eligibility": "BLOCK",
+                "requested_food_id": food_id}
+
+    precaution = load_precautions(db, baby_id).get(food_id)
+    if precaution:
+        return {
+            "found": True, "food_id": food_id, "food_name": food.name,
+            "status": "pembatasan_tercatat", "requires_review": True, "emergency_alert": False,
+            "recommendation_eligibility": precaution["decision"],
+            "message": precaution["message"], "recommended_action": precaution["message"],
+        }
+
     food_history = next(
         (
             item for item in history
@@ -685,7 +601,8 @@ def check_food_safety(
             "food_id": food.food_id,
             "food_name": food.name,
             "status": "belum_ada_riwayat",
-            "requires_review": False,
+            "recommendation_eligibility": "REVIEW",
+            "requires_review": True,
             "emergency_alert": False,
             "message": (
                 "Pangan belum tercatat pernah diberikan "
@@ -698,6 +615,10 @@ def check_food_safety(
             ),
         }
 
+    return history_decision(food_history)
+
+
+def history_decision(food_history):
     status = food_history["history_status"]
 
     decisions = {
@@ -712,8 +633,7 @@ def check_food_safety(
                 "medis darurat."
             ),
             "recommended_action": (
-                "Segera menuju IGD atau hubungi "
-                "layanan gawat darurat setempat."
+                EMERGENCY_ACTION
             ),
         },
 
@@ -789,9 +709,9 @@ def check_food_safety(
 
         "found": True,
 
-        "food_id": food.food_id,
+        "food_id": food_history["food_id"],
 
-        "food_name": food.name,
+        "food_name": food_history["food_name"],
 
         "status": status,
 
