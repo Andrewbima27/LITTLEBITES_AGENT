@@ -1,0 +1,109 @@
+
+import { useState } from "react";
+import "./ChatBot.css";
+
+const API_URL = "http://127.0.0.1:8000";
+
+export default function ChatBot() {
+  const [messages, setMessages] = useState([
+    {
+      role: "assistant",
+      text: "Halo, Bunda! Aku asisten LITTLEBITES. Ada yang ingin ditanyakan seputar MPASI si Kecil?"
+    }
+  ]);
+
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function sendMessage(e) {
+    e.preventDefault();
+
+    const message = input.trim();
+    if (!message || loading) return;
+
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", text: message }
+    ]);
+    setInput("");
+    setLoading(true);
+
+    try {
+      const response = await fetch(`${API_URL}/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ message })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Request gagal: ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          text: data.reply || "Maaf, belum ada jawaban dari Gemini."
+        }
+      ]);
+    } catch (error) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          text: "Maaf, chatbot belum dapat terhubung. Pastikan backend LITTLEBITES sedang berjalan."
+        }
+      ]);
+      console.error("Chat error:", error);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="littlebites-chat">
+      <div className="chat-header">
+        <div className="chat-avatar">🍼</div>
+        <div>
+          <h2>LITTLEBITES Assistant</h2>
+          <span>Asisten MPASI pintar</span>
+        </div>
+      </div>
+
+      <div className="chat-messages">
+        {messages.map((message, index) => (
+          <div
+            key={index}
+            className={`chat-message ${message.role}`}
+          >
+            {message.text}
+          </div>
+        ))}
+
+        {loading && (
+          <div className="chat-message assistant">
+            LITTLEBITES sedang mengetik...
+          </div>
+        )}
+      </div>
+
+      <form className="chat-input-area" onSubmit={sendMessage}>
+        <input
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Tanyakan seputar MPASI..."
+          disabled={loading}
+        />
+
+        <button type="submit" disabled={loading || !input.trim()}>
+          {loading ? "..." : "Kirim"}
+        </button>
+      </form>
+    </div>
+  );
+}

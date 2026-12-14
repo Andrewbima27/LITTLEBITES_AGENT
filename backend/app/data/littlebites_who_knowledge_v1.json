@@ -1,0 +1,303 @@
+{
+  "dataset_name": "LITTLEBITES WHO Complementary Feeding Knowledge Base",
+  "version": "1.0.0",
+  "language": "en",
+  "source": {
+    "organization": "World Health Organization",
+    "year": 2023,
+    "title": "WHO Guideline for complementary feeding of infants and young children 6–23 months of age",
+    "isbn": "978-92-4-008186-4",
+    "source_file": "9789240081864-eng.pdf",
+    "scope": "Children 6–23 months of age",
+    "license": "CC BY-NC-SA 3.0 IGO",
+    "citation": "World Health Organization. WHO Guideline for complementary feeding of infants and young children 6–23 months of age. Geneva: WHO; 2023."
+  },
+  "records": [
+    {
+      "id": "WHO-CF-001",
+      "recommendation_number": 1,
+      "topic": "continued_breastfeeding",
+      "age_range_months": [
+        6,
+        23
+      ],
+      "recommendation": "Breastfeeding should continue up to 2 years or beyond.",
+      "strength": "strong",
+      "certainty": "very_low",
+      "remarks": [
+        "Implementation requires an enabling environment and supportive services for breastfeeding women."
+      ],
+      "source_pages": [
+        11
+      ],
+      "source_section": "3.1.1",
+      "use_in_app": "educational_guidance",
+      "restriction": "Do not use this record to assess an individual child's nutritional status."
+    },
+    {
+      "id": "WHO-CF-002",
+      "recommendation_number": 2,
+      "topic": "milks_other_than_breast_milk",
+      "age_range_months": [
+        6,
+        11
+      ],
+      "recommendation": "For infants 6–11 months who are fed milks other than breast milk, either milk formula or animal milk can be fed.",
+      "strength": "conditional",
+      "certainty": "low",
+      "remarks": [
+        "WHO remarks that if animal milk is fed at 6–11 months, full-fat milk should be used.",
+        "Safe storage and handling practices should be followed.",
+        "Flavoured or sweetened milks should not be used."
+      ],
+      "source_pages": [
+        15
+      ],
+      "source_section": "3.2.1",
+      "use_in_app": "educational_guidance",
+      "restriction": "This recommendation applies to children receiving milks other than breast milk; do not present it as a general instruction to replace breastfeeding."
+    },
+    {
+      "id": "WHO-CF-003",
+      "recommendation_number": 2,
+      "topic": "milks_other_than_breast_milk",
+      "age_range_months": [
+        12,
+        23
+      ],
+      "recommendation": "For young children 12–23 months who are fed milks other than breast milk, animal milk should be fed. Follow-up formulas are not recommended.",
+      "strength": "conditional",
+      "certainty": "low",
+      "remarks": [
+        "WHO did not make a recommendation on full-fat versus low-fat milk or animal versus plant milk for this age group because evidence was insufficient.",
+        "Flavoured or sweetened milks should not be used."
+      ],
+      "source_pages": [
+        15
+      ],
+      "source_section": "3.2.1",
+      "use_in_app": "educational_guidance",
+      "restriction": "Do not infer a recommendation on fat level or plant-based milk from this record."
+    },
+    {
+      "id": "WHO-CF-004",
+      "recommendation_number": 3,
+      "topic": "age_of_introduction",
+      "age_range_months": [
+        6,
+        6
+      ],
+      "recommendation": "Infants should be introduced to complementary foods at 6 months (180 days) while continuing to breastfeed.",
+      "strength": "strong",
+      "certainty": "low",
+      "remarks": [
+        "WHO describes this as a public health recommendation and notes that some infants may benefit from earlier introduction."
+      ],
+      "source_pages": [
+        20
+      ],
+      "source_section": "3.3.1",
+      "use_in_app": "educational_guidance",
+      "restriction": "Do not use this population-level recommendation to make an individual clinical decision."
+    },
+    {
+      "id": "WHO-CF-005",
+      "recommendation_number": 4,
+      "topic": "dietary_diversity_animal_source_foods",
+      "age_range_months": [
+        6,
+        23
+      ],
+      "recommendation": "Animal-source foods, including meat, fish, or eggs, should be consumed daily.",
+      "strength": "strong",
+      "certainty": "low",
+      "remarks": [
+        "WHO identifies animal-source foods as key components of a diverse diet."
+      ],
+      "source_pages": [
+        24
+      ],
+      "source_section": "3.4.1",
+      "use_in_app": "educational_guidance",
+      "restriction": "This is a dietary-pattern recommendation, not a safety or age-readiness approval for every individual animal-source food."
+    },
+    {
+      "id": "WHO-CF-006",
+      "recommendation_number": 4,
+      "topic": "dietary_diversity_fruits_vegetables",
+      "age_range_months": [
+        6,
+        23
+      ],
+      "recommendation": "Fruits and vegetables should be consumed daily.",
+      "strength": "strong",
+      "certainty": "low",
+      "remarks": [
+        "WHO identifies fruits and vegetables as key components of a diverse diet."
+      ],
+      "source_pages": [
+        24
+      ],
+      "source_section": "3.4.1",
+      "use_in_app": "educational_guidance",
+      "restriction": "This is not an endorsement of a specific fruit or vegetable preparation or texture."
+    },
+    {
+      "id": "WHO-CF-007",
+      "recommendation_number": 4,
+      "topic": "dietary_diversity_pulses_nuts_seeds",
+      "age_range_months": [
+        6,
+        23
+      ],
+      "recommendation": "Pulses, nuts and seeds should be consumed frequently, particularly when meat, fish, or eggs and vegetables are limited in the diet.",
+      "strength": "conditional",
+      "certainty": "very_low",
+      "remarks": [
+        "Care should be taken to provide pulses, nuts and seeds in a form that does not pose a choking risk."
+      ],
+      "source_pages": [
+        24
+      ],
+      "source_section": "3.4.1",
+      "use_in_app": "educational_guidance",
+      "restriction": "Do not recommend whole nuts or infer a safe preparation method from this record."
+    },
+    {
+      "id": "WHO-CF-008",
+      "recommendation_number": 5,
+      "topic": "foods_high_in_sugar_salt_trans_fats",
+      "age_range_months": [
+        6,
+        23
+      ],
+      "recommendation": "Foods high in sugar, salt and trans fats should not be consumed.",
+      "strength": "strong",
+      "certainty": "low",
+      "remarks": [],
+      "source_pages": [
+        32
+      ],
+      "source_section": "3.5.1",
+      "use_in_app": "educational_guidance",
+      "restriction": "The Bapanas composition dataset does not contain all information needed to determine whether a food product is high in these components."
+    },
+    {
+      "id": "WHO-CF-009",
+      "recommendation_number": 5,
+      "topic": "sugar_sweetened_beverages",
+      "age_range_months": [
+        6,
+        23
+      ],
+      "recommendation": "Sugar-sweetened beverages should not be consumed.",
+      "strength": "strong",
+      "certainty": "low",
+      "remarks": [],
+      "source_pages": [
+        32
+      ],
+      "source_section": "3.5.1",
+      "use_in_app": "educational_guidance",
+      "restriction": "Do not infer beverage sugar content when product information is unavailable."
+    },
+    {
+      "id": "WHO-CF-010",
+      "recommendation_number": 5,
+      "topic": "non_sugar_sweeteners",
+      "age_range_months": [
+        6,
+        23
+      ],
+      "recommendation": "Non-sugar sweeteners should not be consumed.",
+      "strength": "strong",
+      "certainty": "very_low",
+      "remarks": [],
+      "source_pages": [
+        32
+      ],
+      "source_section": "3.5.1",
+      "use_in_app": "educational_guidance",
+      "restriction": "Requires ingredient/product information; cannot be determined from commodity composition values alone."
+    },
+    {
+      "id": "WHO-CF-011",
+      "recommendation_number": 5,
+      "topic": "100_percent_fruit_juice",
+      "age_range_months": [
+        6,
+        23
+      ],
+      "recommendation": "Consumption of 100% fruit juice should be limited.",
+      "strength": "conditional",
+      "certainty": "low",
+      "remarks": [],
+      "source_pages": [
+        32
+      ],
+      "source_section": "3.5.1",
+      "use_in_app": "educational_guidance",
+      "restriction": "Do not equate whole fruit with 100% fruit juice."
+    },
+    {
+      "id": "WHO-CF-012",
+      "recommendation_number": 6,
+      "topic": "nutrient_supplements_and_fortified_products",
+      "age_range_months": [
+        6,
+        23
+      ],
+      "recommendation": "In some contexts where nutrient requirements cannot be met with unfortified foods alone, children may benefit from nutrient supplements or fortified food products.",
+      "strength": "context_specific",
+      "certainty": "context_specific",
+      "remarks": [
+        "MNPs: moderate-certainty evidence, context-specific.",
+        "Fortification of cereal grain-based complementary foods and blended flours: moderate-certainty evidence, context-specific; consumption should not be encouraged.",
+        "SQ-LNS may be useful in food-insecure populations facing significant nutritional deficiencies: high-certainty evidence, context-specific.",
+        "These products are not substitutes for a diverse diet."
+      ],
+      "source_pages": [
+        36,
+        37
+      ],
+      "source_section": "3.6.1",
+      "use_in_app": "educational_guidance",
+      "restriction": "Do not turn this into an individual supplement prescription or recommend a product without the relevant public-health/clinical context."
+    },
+    {
+      "id": "WHO-CF-013",
+      "recommendation_number": 7,
+      "topic": "responsive_feeding",
+      "age_range_months": [
+        6,
+        23
+      ],
+      "recommendation": "Children 6–23 months of age should be responsively fed.",
+      "strength": "strong",
+      "certainty": "low",
+      "definition": "Feeding practices that encourage the child to eat autonomously and in response to physiological and developmental needs, which may encourage self-regulation in eating and support cognitive, emotional and social development.",
+      "remarks": [
+        "WHO describes responsive feeding as an interaction in which the child signals hunger or satiety, the caregiver recognizes and responds promptly in an emotionally supportive and developmentally appropriate manner, and the child experiences a predictable response."
+      ],
+      "source_pages": [
+        43,
+        44
+      ],
+      "source_section": "3.7.1-3.7.2",
+      "use_in_app": "educational_guidance",
+      "restriction": "Do not interpret caregiver-entered food responses as a diagnosis of allergy, intolerance, or disease."
+    }
+  ],
+  "implementation_notes": [
+    "The source guideline is scoped to children 6–23 months of age.",
+    "Keep recommendation strength and certainty as separate fields; do not flatten conditional recommendations into strong recommendations.",
+    "Recommendation 6 is context-specific and must not be used as a blanket recommendation for all children.",
+    "Minimum dietary diversity (MDD) is a population-level indicator and should not be presented as an individual meal recommendation.",
+    "The guideline does not provide a universal per-ingredient age, texture, portion, or preparation mapping.",
+    "The Bapanas commodity-composition dataset may support informational nutrient display where values exist, but it does not establish food safety, choking risk, age suitability, preparation, or allergen status.",
+    "Missing composition values must remain unavailable, not be interpreted as zero.",
+    "The system must not diagnose allergy or intolerance from caregiver-observed responses.",
+    "If a candidate cannot be assessed against the required rules, return an insufficient-data or review-needed state rather than claiming it is safe.",
+    "This file is an initial structured extraction for team review; verify the page references and wording against the cited WHO PDF before production use."
+  ]
+}
