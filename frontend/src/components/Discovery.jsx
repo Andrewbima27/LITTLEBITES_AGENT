@@ -178,12 +178,18 @@ function CandidateList({ data, foods, request, onChanged, onDetails }) {
   </>
 }
 
-function ProteinReference({ food, reference }) {
+function ProteinReference({ food, reference: record }) {
+  const reference = record?.catalog_reference ?? record
   if (!reference?.proteins?.length) {
-    return <p>Data protein alergen belum dipetakan. Risiko alergi tetap mungkin ada.</p>
+    return <details className="lb-proteins">
+      <summary>Kenali protein alergen</summary>
+      <p>{record ? 'Data protein alergen belum dipetakan. Risiko alergi tetap mungkin ada.'
+        : 'Data referensi tidak diterima. Periksa versi backend dan muat ulang halaman.'}</p>
+    </details>
   }
   return <details className="lb-proteins">
     <summary>Kenali protein alergen</summary>
+    {record.catalog_reference && <p><strong>Komposisi sajian belum terverifikasi.</strong> Referensi ini hanya untuk bahan katalog {food}. Kandungan produk atau campuran belum dapat ditentukan.</p>}
     {reference.example && <p><strong>Contoh khusus {reference.example}.</strong> Jenis bahan di katalog belum cukup spesifik untuk memastikan kecocokan.</p>}
     <p>Pilih kode protein untuk melihat entri WHO/IUIS.</p>
     <div className="lb-map-root"><strong>{food}</strong>

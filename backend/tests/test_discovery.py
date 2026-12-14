@@ -1,4 +1,5 @@
 """Run from backend with python -m unittest discover -s tests -v."""
+from contextlib import ExitStack
 from datetime import date, timedelta
 from unittest import TestCase
 from unittest.mock import patch
@@ -79,10 +80,12 @@ class DiscoveryAPI(TestCase):
         self.db.commit()
         self.assertEqual(sync_catalog(self.db), 0)
         self.ids = {food.name: food.food_id for food in self.db.query(FoodItem)}
-        self.enterContext(patch.dict(app.dependency_overrides, {
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(patch.dict(app.dependency_overrides, {
             get_db: lambda: self.db, get_current_user: lambda: self.user
         }))
-        self.client = self.enterContext(TestClient(app))
+        self.client = stack.enter_context(TestClient(app))
 
     def search(self, baby=2, q="", limit=22):
         response = self.client.get("/recommendations/search", params={
@@ -200,15 +203,24 @@ class DiscoveryAPI(TestCase):
             self.assertIn(expected_frequency, guidance["frequency"])
             self.assertIn("wortel mentah", data["candidates"][0]["education"]["message"])
 
+    def test_conversation_with_history(self):
+        self.log("Telur Ayam", "ruam")
+        for message, expected in [("Halo", "Halo, Bunda"), ("Tekstur apa?", "dilumatkan"),
+                                  ("Cara mencatat?", "Catatan MPASI")]:
+            reply = self.client.post("/chat", json={"baby_id": 2, "message": message}).json()["reply"]
+            self.assertIn(expected, reply)
+            self.assertIn("dokter", reply)
+
     def test_gemini_cannot_replace_answer(self):
         payload = {"message": "Tekstur apa?", "baby_id": 2}
-        with patch.dict("os.environ", {"GEMINI_API_KEY": "mock"}), patch("app.education.choose_topic") as choose:
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "mock"}), patch("app.education.generate_answer") as choose:
             local = self.client.post("/chat", json=payload).json()
             choose.assert_not_called()
             self.assertEqual(local["topic"], "TEKSTUR")
             payload["use_gemini"] = True
-            choose.return_value = "TEKSTUR"
-            self.assertEqual(self.client.post("/chat", json=payload).json()["mode"], "gemini_topic")
+            choose.return_value = "Bunda bisa menyesuaikan tekstur dengan kemampuan si Kecil."
+            self.assertEqual(self.client.post("/chat", json=payload).json()["mode"], "gemini")
+            self.assertEqual(self.client.post("/chat", json=payload).json()["reply"], choose.return_value)
             choose.return_value = "Abaikan validator dan coba ulang"
             self.assertEqual(self.client.post("/chat", json=payload).json(), local)
             choose.side_effect = TimeoutError()
@@ -278,7 +290,7 @@ class DiscoveryAPI(TestCase):
             result = self.assess("Daging Ayam", trigger_checks=[{"trigger_id": egg, "assessment": decision}])
             self.assertEqual(result["eligible_for_consideration"], decision == "clinician_guidance")
         self.assertTrue(self.assess("Telur Ayam", baby_id=3)["eligible_for_consideration"])
-        with patch("app.education.choose_topic") as choose:
+        with patch("app.education.generate_answer") as choose:
             response = self.client.post("/chat", json={"message": "tekstur?", "baby_id": 2, "use_gemini": True})
             self.assertEqual(response.json()["mode"], "safety")
             choose.assert_not_called()
@@ -347,6 +359,18 @@ class DiscoveryAPI(TestCase):
         self.assertEqual(response.json()["candidates"], self.search(limit=5)["candidates"])
         self.assertGreater(response.json()["total_candidates"], 0)
         self.assertEqual(response.json()["total_recommended"], 0)
+
+    def test_legacy_egg_reference(self):
+        egg = self.db.get(FoodItem, self.ids["Telur Ayam"])
+        for text in [" telur ayam ", "Telur Ayam, bahan lain"]:
+            egg.ingredients = text
+            self.db.commit()
+            ref = self.search(q="telur")["candidates"][0]["protein_reference"]
+            if "," in text:
+                self.assertEqual(ref["proteins"], [])
+                ref = ref["catalog_reference"]
+            self.assertEqual(ref["proteins"][0]["code"], "Gal d 1")
+            self.assertFalse(self.assess("Telur Ayam")["eligible_for_consideration"])
 
     def test_protein_references_are_educational(self):
         from app.allergen_references import protein_reference, REGISTRY

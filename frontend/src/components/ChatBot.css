@@ -127,3 +127,4 @@
 .chat-message footer { font-size: 12px; margin-top: 10px; }
 .chat-message a { color: inherit; text-decoration: underline; }
 .chat-message [role="alert"] { color: #811a15; }
+.chat-message { white-space: pre-wrap; overflow-wrap: anywhere; }

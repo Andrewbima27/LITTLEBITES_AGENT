@@ -8,7 +8,7 @@ export default function ChatBot({ babyId, request }) {
   const [messages, setMessages] = useState([
     {
       role: "assistant",
-      text: "Halo, aku Littly. Tanyakan kapan mulai MPASI, tekstur, frekuensi makan atau variasi pangan. Hindari memasukkan data pribadi."
+      text: "Halo, Bunda! Aku asisten LITTLEBITES. Ada yang ingin ditanyakan seputar MPASI si Kecil?"
     }
   ]);
 
@@ -84,7 +84,7 @@ export default function ChatBot({ babyId, request }) {
             {message.urgent ? <strong role="alert">{message.text}</strong> : message.text}
             {message.source && <footer>
               <a href={message.source} target="_blank" rel="noreferrer">Panduan WHO</a>
-              {message.mode === "gemini_topic" ? " · Topik dipilih Gemini" : " · Panduan lokal"}
+              {message.mode === "gemini" ? " · Gemini" : ""}
             </footer>}
           </div>
         ))}
@@ -98,7 +98,7 @@ export default function ChatBot({ babyId, request }) {
 
       <label className="chat-consent">
         <input type="checkbox" checked={useGemini} onChange={e => setUseGemini(e.target.checked)} />
-        Kirim pertanyaan ke Google Gemini untuk memilih topik. Tanpa centang, gunakan panduan lokal.
+        Gunakan Gemini untuk menjawab. Pertanyaan dikirim ke Google. Hindari data pribadi.
       </label>
       <form className="chat-input-area" onSubmit={sendMessage}>
         <input

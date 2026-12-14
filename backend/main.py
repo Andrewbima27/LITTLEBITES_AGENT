@@ -790,10 +790,12 @@ def chat(request: ChatRequest, db: Session = Depends(get_db),
         return {"reply": EMERGENCY_ACTION, "emergency_alert": True}
     if not context["age_assessment"]["can_continue"]:
         return {"reply": context["message"]}
-    if load_precautions(db, baby.baby_id):
-        return {"reply": "Ada pembatasan pangan pada profil ini. Ikuti arahan dokter untuk bahan terkait. Chat tidak dapat mengubah pembatasan.", "mode": "safety"}
-    if any(history_decision(row)["requires_review"] for row in records):
-        return {"reply": "Ada riwayat yang perlu ditinjau. Lengkapi catatan dan konsultasikan dengan dokter sebelum mencoba kembali pangan terkait."}
+    if load_precautions(db, baby.baby_id) or any(history_decision(row)["requires_review"] for row in records):
+        general = education_reply(request.message, context["age_assessment"]["guidance"])
+        warning = "Ada catatan yang perlu ditinjau. Ikuti arahan dokter untuk pangan terkait dan jangan mencoba ulang sendiri."
+        if general.get("mode") == "safety":
+            return {"reply": warning, "mode": "safety"}
+        return {**general, "reply": general["reply"] + "\n\n" + warning, "mode": "safety"}
 
     return education_reply(
         request.message, context["age_assessment"]["guidance"], request.use_gemini
