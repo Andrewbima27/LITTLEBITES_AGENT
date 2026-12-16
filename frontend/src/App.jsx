@@ -243,6 +243,23 @@ function ObservationBadge({ status }) {
 }
 
 
+function BrandLogo({ size = 34 }) {
+  return (
+    <img
+      src="/LOGO.png"
+      alt="Logo LITTLEBITES"
+      style={{
+        width: size,
+        height: size,
+        objectFit: 'cover',
+        borderRadius: '6px',
+        border: 'none',
+        display: 'block',
+      }}
+    />
+  )
+}
+
 // =====================================================
 // NAVIGATION
 // =====================================================
@@ -929,7 +946,7 @@ function ParentDashboard({ user, onLogout }) {
 
         <div className="lb-brand">
           <div className="lb-brand-mark">
-            <Leaf size={24} />
+            <BrandLogo size={56} />
           </div>
 
           <div className="lb-brand-text">
@@ -3054,7 +3071,7 @@ function AuthScreen({ onAuthenticated, initialMessage = '' }) {
     <main className="lb-auth-page">
       <section className="lb-auth-story">
         <div className="lb-auth-brand">
-          <span className="lb-brand-mark"><Leaf size={25} /></span>
+          <span className="lb-brand-mark"><BrandLogo size={64} /></span>
           <span>
             <strong>LITTLEBITES</strong>
             <small>Little food, big stories.</small>
@@ -3266,7 +3283,7 @@ function AdminDashboard({ user, onLogout }) {
     <div className="lb-admin-app">
       <aside className="lb-admin-sidebar">
         <div className="lb-brand lb-admin-brand">
-          <div className="lb-brand-mark"><Leaf size={24} /></div>
+          <div className="lb-brand-mark"><BrandLogo size={56} /></div>
           <div className="lb-brand-text">
             <strong>LITTLEBITES</strong>
             <span>Administrator space</span>
@@ -3639,4 +3656,3 @@ function App() {
 }
 
 export default App
-
