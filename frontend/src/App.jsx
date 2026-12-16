@@ -245,15 +245,19 @@ function getResponseCount(introduction) {
 }
 
 
-function getReviewLabel(status) {
+function ObservationBadge({ status }) {
   const labels = {
-    belum_ditinjau: 'Belum ditinjau',
-    sudah_ditinjau: 'Sudah ditinjau',
-    perlu_ditinjau: 'Perlu ditinjau',
+    tercatat_tanpa_reaksi: 'Tercatat tanpa reaksi',
+    perlu_ditinjau: 'Perlu diwaspadai',
+    tanda_bahaya_darurat: 'Tanda bahaya',
     respons_belum_jelas: 'Respons belum jelas',
   }
 
-  return labels[status] || status || 'Belum tersedia'
+  return (
+    <span className="lb-review-status" data-status={status}>
+      {labels[status] || 'Status belum tersedia'}
+    </span>
+  )
 }
 
 
@@ -2156,7 +2160,7 @@ function ParentDashboard({ user, onLogout }) {
                               <h2>Perjalanan pangan</h2>
 
                               <p>
-                                Riwayat pengenalan untuk {activeBaby?.nickname}.
+                                Riwayat pengenalan untuk {activeBaby?.nickname}. Label otomatis merangkum pengamatan orang tua dan tidak memastikan diagnosis alergi.
                               </p>
                             </div>
 
@@ -2236,7 +2240,7 @@ function ParentDashboard({ user, onLogout }) {
                                         </div>
 
                                         <span className="lb-response-count">
-                                          {responses.length} respons
+                                          {responses.length ? `${responses.length} respons` : 'Menunggu respons'}
                                         </span>
 
                                       </div>
@@ -2265,9 +2269,7 @@ function ParentDashboard({ user, onLogout }) {
                                                   {response.observed_response}
                                                 </strong>
 
-                                                <span className="lb-review-status">
-                                                  {getReviewLabel(response.review_status)}
-                                                </span>
+                                                <ObservationBadge status={response.observation_status} />
                                               </div>
 
                                               <div className="lb-response-meta">

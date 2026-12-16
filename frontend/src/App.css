@@ -2208,12 +2208,14 @@ a {
 
 .lb-response-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 9px;
 }
 
 .lb-response-heading strong {
+  overflow-wrap: anywhere;
   color: #526653;
 
   font-size: 10px;
@@ -2223,14 +2225,29 @@ a {
 .lb-review-status {
   flex-shrink: 0;
 
-  color: #9b825e;
+  color: #765620;
   background: #f7f0e5;
 
   padding: 5px 7px;
   border-radius: 20px;
 
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 700;
+}
+
+.lb-review-status[data-status="tercatat_tanpa_reaksi"] {
+  color: #365741;
+  background: #e6f1e4;
+}
+
+.lb-review-status[data-status="perlu_ditinjau"] {
+  color: #88450c;
+  background: #ffebd8;
+}
+
+.lb-review-status[data-status="tanda_bahaya_darurat"] {
+  color: #922e27;
+  background: #ffe1df;
 }
 
 .lb-response-meta {

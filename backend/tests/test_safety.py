@@ -36,3 +36,21 @@ class ResponseSafetyTests(unittest.TestCase):
     def test_one_absent_symptom_does_not_establish_tolerance(self):
         row = FoodResponse(observed_response="Tidak ada ruam")
         self.assertEqual(classify_food_response(row), "respons_belum_jelas")
+
+    def test_journal_and_saved_response_share_automatic_status(self):
+        from datetime import datetime
+        from app.schemas import FoodResponseOutput, SavedFoodResponse
+
+        for text, status in [
+            ("Tidak mengalami keluhan", "tercatat_tanpa_reaksi"),
+            ("Ruam", "perlu_ditinjau"),
+            ("Tidak ada ruam", "respons_belum_jelas"),
+            ("Sesak napas", "tanda_bahaya_darurat"),
+        ]:
+            row = FoodResponse(response_id=1, introduction_id=1, recorded_at=datetime.now(),
+                               observed_response=text, review_status="belum_ditinjau")
+            for schema in (FoodResponseOutput, SavedFoodResponse):
+                data = schema.model_validate(row).model_dump()
+                self.assertEqual(data["observation_status"], status)
+                self.assertEqual(data["review_status"], "belum_ditinjau")
+            self.assertEqual(data["emergency_alert"], status == "tanda_bahaya_darurat")

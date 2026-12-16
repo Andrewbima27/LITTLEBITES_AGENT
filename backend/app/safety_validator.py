@@ -41,6 +41,7 @@ NO_REACTION_PHRASES = {
     "tidak muncul gejala",
     "tidak mengalami reaksi",
     "tidak ada keluhan",
+    "tidak mengalami keluhan",
     "tidak ada perubahan",
     "tidak ada perubahan yang diamati",
     "tidak ada perubahan atau efek",

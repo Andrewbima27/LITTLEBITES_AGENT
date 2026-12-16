@@ -52,7 +52,6 @@ from app.schemas import (
 from fastapi.middleware.cors import CORSMiddleware
 from app.safety_validator import (
     check_food_safety,
-    classify_food_response,
     get_baby_food_history as get_safety_food_history,
 )
 
@@ -878,7 +877,6 @@ def create_food_response(
     db.commit()
     db.refresh(new_response)
 
-    new_response.emergency_alert = classify_food_response(new_response) == "tanda_bahaya_darurat"
     return new_response
 
 @app.get("/food-items")

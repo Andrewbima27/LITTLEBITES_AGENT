@@ -3,6 +3,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field
 from app.rule_engine import assess_profile_age
+from app.safety_validator import classify_food_response
 
 
 class UserCreate(BaseModel):
@@ -77,9 +78,17 @@ class FoodResponseOutput(BaseModel):
 
     recorded_at: datetime
 
+    @computed_field
+    @property
+    def observation_status(self) -> str:
+        return classify_food_response(self)
+
 
 class SavedFoodResponse(FoodResponseOutput):
-    emergency_alert: bool
+    @computed_field
+    @property
+    def emergency_alert(self) -> bool:
+        return self.observation_status == "tanda_bahaya_darurat"
 
 
 class FoodIntroductionResponse(BaseModel):
