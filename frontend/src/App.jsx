@@ -1,3 +1,4 @@
+import FoodIcon from './components/FoodIcon'
 import ObservationForm from './components/ObservationForm'
 
 import { useRef, useState, useEffect, useMemo, useCallback } from 'react'
@@ -210,26 +211,6 @@ function getInitials(name = '') {
 }
 
 
-function getFoodEmoji(name = '') {
-  const value = name.toLowerCase()
-
-  if (value.includes('telur')) return '🥚'
-  if (value.includes('ikan')) return '🐟'
-  if (value.includes('ayam')) return '🍗'
-  if (value.includes('daging')) return '🥩'
-  if (value.includes('apel')) return '🍎'
-  if (value.includes('pisang')) return '🍌'
-  if (value.includes('pepaya')) return '🍈'
-  if (value.includes('wortel')) return '🥕'
-  if (value.includes('bayam')) return '🥬'
-  if (value.includes('nasi')) return '🍚'
-  if (value.includes('kentang')) return '🥔'
-  if (value.includes('alpukat')) return '🥑'
-
-  return '🥗'
-}
-
-
 function percentValue(value) {
   const number = Number(value || 0)
   const normalized = number > 1 ? number : number * 100
@@ -428,7 +409,7 @@ function CandidateCard({ item, kind }) {
     >
       <div className="lb-candidate-top">
         <div className="lb-candidate-food-icon">
-          {isRecommended ? '🥗' : '⚠️'}
+          {isRecommended ? <FoodIcon name={item.food_name} /> : '⚠️'}
         </div>
 
         <div className="lb-candidate-title">
@@ -1299,7 +1280,7 @@ function ParentDashboard({ user, onLogout }) {
                               >
 
                                 <div className="lb-activity-icon">
-                                  {getFoodEmoji(foodName)}
+                                  <FoodIcon name={foodName} />
                                 </div>
 
                                 <div className="lb-activity-content">
@@ -1609,7 +1590,7 @@ function ParentDashboard({ user, onLogout }) {
                       <div className="lb-food-detail-header">
 
                         <div className="lb-food-detail-icon">
-                          {getFoodEmoji(selectedFood)}
+                          <FoodIcon name={selectedFood} />
                         </div>
 
                         <div>
@@ -1847,7 +1828,7 @@ function ParentDashboard({ user, onLogout }) {
                             >
 
                               <div className="lb-food-card-icon">
-                                {getFoodEmoji(food)}
+                                <FoodIcon name={food} />
                               </div>
 
                               <div className="lb-food-card-info">
@@ -2189,7 +2170,7 @@ function ParentDashboard({ user, onLogout }) {
 
                                     <div className="lb-timeline-marker">
                                       <span>
-                                        {getFoodEmoji(foodName)}
+                                        <FoodIcon name={foodName} />
                                       </span>
                                     </div>
 
@@ -2501,7 +2482,7 @@ function ParentDashboard({ user, onLogout }) {
                             <div className="lb-history-rows">
                               {history.map(row => (
                                 <div className="lb-history-line" key={row.food_id}>
-                                  <strong><span aria-hidden="true">{getFoodEmoji(row.food_name)}</span> {row.food_name}</strong>
+                                  <strong><span aria-hidden="true"><FoodIcon name={row.food_name} /></span> {row.food_name}</strong>
                                   <ObservationBadge status={row.status} />
                                 </div>
                               ))}
@@ -3558,7 +3539,7 @@ function AdminDashboard({ user, onLogout }) {
                                 {baby.introductions.map(introduction => (
                                   <div className="lb-admin-introduction" key={introduction.introduction_id}>
                                     <div className="lb-admin-introduction-heading">
-                                      <span className="lb-food-emoji">{getFoodEmoji(introduction.food_name)}</span>
+                                      <span className="lb-food-emoji"><FoodIcon name={introduction.food_name} /></span>
                                       <div><strong>{introduction.food_name}</strong><small>{formatDate(introduction.introduction_date)}</small></div>
                                     </div>
                                     {introduction.notes && <p className="lb-admin-caregiver-note">Catatan: {introduction.notes}</p>}
