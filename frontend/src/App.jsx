@@ -3,9 +3,9 @@ import ObservationForm from './components/ObservationForm'
 import { useRef, useState, useEffect, useMemo, useCallback } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
-  Apple, ArrowLeft, ArrowRight, ArrowUpRight, Baby,
-  Bell, CalendarDays, CheckCircle2, ChevronDown,
-  ChevronLeft, ChevronRight, CircleAlert, Clock3,
+  Apple, ArrowRight, ArrowUpRight, Baby,
+  CalendarDays, CheckCircle2, ChevronDown,
+  ChevronLeft, ChevronRight, CircleAlert,
   Heart, Home, Leaf, LayoutDashboard, LoaderCircle,
   MessageCircle, MoreHorizontal, NotebookPen, Plus,
   Search, ShieldCheck, Sparkles, Utensils, UserRound,
@@ -483,7 +483,7 @@ function ParentDashboard({ user, onLogout }) {
   // Baby profiles
   const [babyProfiles, setBabyProfiles] = useState([])
   const [selectedBabyId, setSelectedBabyId] = useState('')
-  const [babyLoading, setBabyLoading] = useState(false)
+  const [babyLoading, setBabyLoading] = useState(true)
   const [babyError, setBabyError] = useState('')
   const [babyFormOpen, setBabyFormOpen] = useState(false)
   const [babyNickname, setBabyNickname] = useState('')
@@ -504,7 +504,6 @@ function ParentDashboard({ user, onLogout }) {
 
   // Food introduction journal
   const [foodIntroductions, setFoodIntroductions] = useState([])
-  const [loadingIntroductions, setLoadingIntroductions] = useState(false)
   const [introductionError, setIntroductionError] = useState('')
   const [selectedFoodId, setSelectedFoodId] = useState('')
   const [introductionDate, setIntroductionDate] = useState('')
@@ -553,6 +552,7 @@ function ParentDashboard({ user, onLogout }) {
     setSelectedIntroductionId('')
     setFoodIntroductions([])
     setHistory(null)
+    setIntroductionError('')
     setUrgent(null)
     setIntroductionNotes('')
     setIntroductionDate('')
@@ -578,17 +578,13 @@ function ParentDashboard({ user, onLogout }) {
   // LOAD BABY PROFILES
   // ===================================================
 
-  const loadBabyProfiles = useCallback(async () => {
-    setBabyLoading(true)
-    setBabyError('')
-
-    try {
-      const data = await apiRequest(
-        `/baby-profiles/${user.user_id}`
-      )
-
+  const loadBabyProfiles = useCallback(() => {
+    return apiRequest(
+      `/baby-profiles/${user.user_id}`
+    ).then((data) => {
       const profiles = extractBabyProfiles(data)
 
+      setBabyError('')
       setBabyProfiles(profiles)
 
       setSelectedBabyId(previousId => {
@@ -602,15 +598,12 @@ function ParentDashboard({ user, onLogout }) {
           ? String(profiles[0].baby_id)
           : ''
       })
-
-
-
-    } catch (error) {
+    }).catch((error) => {
       setBabyProfiles([])
       setBabyError(error.message)
-    } finally {
+    }).finally(() => {
       setBabyLoading(false)
-    }
+    })
   }, [user.user_id])
 
 
@@ -623,37 +616,29 @@ function ParentDashboard({ user, onLogout }) {
   // LOAD FOOD INTRODUCTIONS
   // ===================================================
 
-  const loadFoodIntroductions = useCallback(async (babyId) => {
+  const loadFoodIntroductions = useCallback((babyId) => {
     const version = ++historyVersion.current
-    if (!babyId) {
-      setFoodIntroductions([])
-      return
-    }
+    if (!babyId) return
 
-    setLoadingIntroductions(true)
-    setIntroductionError('')
-
-    try {
-      const [data, rows] = await Promise.all([
-        apiRequest(`/food-introductions/${babyId}`),
-        apiRequest(`/recommendations/history/${babyId}`),
-      ])
+    return Promise.all([
+      apiRequest(`/food-introductions/${babyId}`),
+      apiRequest(`/recommendations/history/${babyId}`),
+    ]).then(([data, rows]) => {
       if (version !== historyVersion.current) return
       if (!Array.isArray(rows)) throw new Error('Riwayat belum dapat diperiksa.')
+      setIntroductionError('')
       setHistory(rows)
       const danger = rows.filter(row => row.status === 'tanda_bahaya_darurat')
       setUrgent(danger.length ? { affected_foods: danger } : null)
       setFoodIntroductions(
         readArray(data, ['introductions', 'records', 'items'])
       )
-    } catch (error) {
+    }).catch((error) => {
       if (version !== historyVersion.current) return
       setHistory(null)
       setIntroductionError(error.message)
       setFoodIntroductions([])
-    } finally {
-      if (version === historyVersion.current) setLoadingIntroductions(false)
-    }
+    })
   }, [])
 
 
@@ -715,20 +700,6 @@ function ParentDashboard({ user, onLogout }) {
       console.error('Gagal memuat daftar pangan:', error)
     }
   }, [])
-
-
-  useEffect(() => {
-    if (activePage === 'pangan' && foods.length === 0) {
-      loadFoods()
-    }
-  }, [activePage, foods.length, loadFoods])
-
-
-  useEffect(() => {
-    if (activePage === 'catatan' && foodItems.length === 0) {
-      loadFoodItems()
-    }
-  }, [activePage, foodItems.length, loadFoodItems])
 
 
   // ===================================================
@@ -931,6 +902,7 @@ function ParentDashboard({ user, onLogout }) {
   }, [foods, foodSearch])
 
 
+  const loadingIntroductions = Boolean(selectedBabyId) && history === null && !introductionError
   const inRange = activeBaby?.mpasi_age?.can_continue === true
   const saving = loadingIntroduction || loadingResponse
   const canSearch = inRange && !!history && !urgent && !saving && !loadingIntroductions
@@ -956,6 +928,8 @@ function ParentDashboard({ user, onLogout }) {
 
 
   function navigate(page) {
+    if (page === 'pangan' && !foods.length && !foodLoading) loadFoods()
+    if (page === 'catatan' && !foodItems.length) loadFoodItems()
     setActivePage(page)
     setMobileMoreOpen(false)
   }
@@ -1492,7 +1466,7 @@ function ParentDashboard({ user, onLogout }) {
 
                         <button
                           className="lb-button lb-button-outline"
-                          onClick={loadBabyProfiles}
+                          onClick={() => { setBabyLoading(true); loadBabyProfiles() }}
                         >
                           <RefreshCw size={15} />
                           Coba lagi
@@ -3249,28 +3223,29 @@ function AdminDashboard({ user, onLogout }) {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState('')
 
-  const loadAdminData = useCallback(async () => {
-    setLoading(true)
-    setError('')
-
-    try {
-      const [overview, userList] = await Promise.all([
-        apiRequest('/admin/dashboard'),
-        apiRequest('/admin/users'),
-      ])
-
+  const loadAdminData = useCallback(() => {
+    return Promise.all([
+      apiRequest('/admin/dashboard'),
+      apiRequest('/admin/users'),
+    ]).then(([overview, userList]) => {
       setDashboardData(overview)
       setUsers(readArray(userList, ['users', 'items']))
-    } catch (requestError) {
+    }).catch((requestError) => {
       setError(requestError.message || 'Data administrator gagal dimuat.')
-    } finally {
+    }).finally(() => {
       setLoading(false)
-    }
+    })
   }, [])
 
   useEffect(() => {
     loadAdminData()
   }, [loadAdminData])
+
+  function refreshAdmin() {
+    setLoading(true)
+    setError('')
+    loadAdminData()
+  }
 
   async function openUserDetail(userId) {
     setSelectedUserId(String(userId))
@@ -3382,7 +3357,7 @@ function AdminDashboard({ user, onLogout }) {
             <div className="lb-admin-error">
               <CircleAlert size={18} />
               <span>{error}</span>
-              <button type="button" onClick={loadAdminData}>Coba lagi</button>
+              <button type="button" onClick={refreshAdmin}>Coba lagi</button>
             </div>
           )}
 
@@ -3394,7 +3369,7 @@ function AdminDashboard({ user, onLogout }) {
                   <h1>Dashboard <em>Administrator.</em></h1>
                   <p>Pantau aktivitas akun, profil bayi, dan catatan respons keluarga.</p>
                 </div>
-                <button type="button" className="lb-button lb-button-ghost" onClick={loadAdminData} disabled={loading}>
+                <button type="button" className="lb-button lb-button-ghost" onClick={refreshAdmin} disabled={loading}>
                   <RefreshCw size={16} className={loading ? 'lb-spin' : ''} /> Perbarui data
                 </button>
               </div>
@@ -3511,7 +3486,7 @@ function AdminDashboard({ user, onLogout }) {
                   <h1>Data <em>pengguna.</em></h1>
                   <p>Lihat akun orang tua, profil bayi, dan riwayat pengenalan pangan.</p>
                 </div>
-                <button type="button" className="lb-button lb-button-ghost" onClick={() => { loadAdminData(); if (selectedUserId) openUserDetail(selectedUserId) }} disabled={loading || detailLoading}>
+                <button type="button" className="lb-button lb-button-ghost" onClick={() => { refreshAdmin(); if (selectedUserId) openUserDetail(selectedUserId) }} disabled={loading || detailLoading}>
                   <RefreshCw size={16} className={loading ? 'lb-spin' : ''} /> Perbarui
                 </button>
               </div>
@@ -3627,16 +3602,13 @@ function AdminDashboard({ user, onLogout }) {
 
 function App() {
   const [user, setUser] = useState(null)
-  const [checkingSession, setCheckingSession] = useState(true)
+  const [checkingSession, setCheckingSession] = useState(() => Boolean(localStorage.getItem(AUTH_TOKEN_KEY)))
   const [authMessage, setAuthMessage] = useState('')
 
   useEffect(() => {
     const token = localStorage.getItem(AUTH_TOKEN_KEY)
 
-    if (!token) {
-      setCheckingSession(false)
-      return
-    }
+    if (!token) return
 
     apiRequest('/auth/me')
       .then(currentUser => {
