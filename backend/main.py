@@ -52,6 +52,7 @@ from app.schemas import (
 from fastapi.middleware.cors import CORSMiddleware
 from app.safety_validator import (
     check_food_safety,
+    classify_food_response,
     get_baby_food_history as get_safety_food_history,
 )
 
@@ -1030,6 +1031,19 @@ def admin_dashboard(
         func.count(FoodResponse.response_id)
     ).scalar() or 0
 
+    # Count each response once. An introduction without a response counts once until answered.
+    observation_counts = {
+        "belum_ada_respons": db.query(FoodIntroduction).filter(
+            ~FoodIntroduction.responses.any()
+        ).count(),
+        "tercatat_tanpa_reaksi": 0,
+        "perlu_ditinjau": 0,
+        "respons_belum_jelas": 0,
+        "tanda_bahaya_darurat": 0,
+    }
+    for response in db.query(FoodResponse).yield_per(200):
+        observation_counts[classify_food_response(response)] += 1
+
     # 2. STATUS PENINJAUAN RESPONS
 
     review_rows = db.query(
@@ -1110,6 +1124,7 @@ def admin_dashboard(
 
         FoodResponse.response_id,
         FoodResponse.observed_response,
+        FoodResponse.caregiver_notes,
         FoodResponse.symptom_category,
         FoodResponse.onset_minutes,
         FoodResponse.severity,
@@ -1131,7 +1146,7 @@ def admin_dashboard(
         FoodResponse.introduction_id ==
         FoodIntroduction.introduction_id
     ).order_by(
-        FoodResponse.recorded_at.desc()
+        FoodResponse.recorded_at.desc(), FoodResponse.response_id.desc()
     ).limit(10).all()
 
     recent_responses = [
@@ -1158,6 +1173,7 @@ def admin_dashboard(
             "severity": row.severity,
             "action_taken": row.action_taken,
             "review_status": row.review_status,
+            "observation_status": classify_food_response(row),
 
             "recorded_at": (
                 row.recorded_at.isoformat()
@@ -1181,6 +1197,7 @@ def admin_dashboard(
         },
 
         "review_summary": review_summary,
+        "observation_counts": observation_counts,
 
         "category_summary": category_summary,
 
@@ -1273,6 +1290,7 @@ def admin_user_detail(
     total_introductions = 0
     total_responses = 0
     total_pending = 0
+    unanswered = 0
 
     for baby in babies:
 
@@ -1312,6 +1330,7 @@ def admin_user_detail(
                     "severity": response.severity,
                     "action_taken": response.action_taken,
                     "review_status": response.review_status,
+                    "observation_status": classify_food_response(response),
                     "recorded_at": (
                         response.recorded_at.isoformat()
                         if response.recorded_at else None
@@ -1322,6 +1341,9 @@ def admin_user_detail(
 
                 if response.review_status == "belum_ditinjau":
                     total_pending += 1
+
+            if not responses:
+                unanswered += 1
 
             introduction_details.append({
 
@@ -1371,6 +1393,7 @@ def admin_user_detail(
             "total_babies": len(babies),
             "total_introductions": total_introductions,
             "total_responses": total_responses,
+            "unanswered": unanswered,
             "pending_reviews": total_pending
         },
 

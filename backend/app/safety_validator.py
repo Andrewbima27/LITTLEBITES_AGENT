@@ -22,6 +22,7 @@ NO_SYMPTOM_VALUES = {
     "tidak diketahui",
     "tidak_diketahui",
     "tidak_dikategorikan",
+    "belum_pasti",
     "n/a",
     "na",
     "belum_diisi",
@@ -110,6 +111,7 @@ EMERGENCY_KEYWORDS = {
 }
 
 EMERGENCY_CATEGORIES = {
+    "tanda_bahaya",
     "anafilaksis",
     "gangguan_pernapasan",
     "pembengkakan_lidah",
@@ -391,7 +393,7 @@ def classify_food_response_detail(response):
     )
 
     # "Tidak ada ruam" saja belum menjelaskan respons secara keseluruhan.
-    if explicit_no_reaction:
+    if explicit_no_reaction and symptom != "belum_pasti":
         return {
             "status": "tercatat_tanpa_reaksi",
             "urgency": "normal",

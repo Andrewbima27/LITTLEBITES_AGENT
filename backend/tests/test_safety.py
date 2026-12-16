@@ -54,3 +54,17 @@ class ResponseSafetyTests(unittest.TestCase):
                 self.assertEqual(data["observation_status"], status)
                 self.assertEqual(data["review_status"], "belum_ditinjau")
             self.assertEqual(data["emergency_alert"], status == "tanda_bahaya_darurat")
+
+    def test_structured_form_choices_and_conflicting_notes(self):
+        for observed, category, notes, expected in [
+            ("Tidak ada reaksi", None, "", "tercatat_tanpa_reaksi"),
+            ("Ada tanda bahaya", "tanda_bahaya", "", "tanda_bahaya_darurat"),
+            ("Belum bisa memastikan", "belum_pasti", "tidak ada reaksi", "respons_belum_jelas"),
+            ("Belum bisa memastikan", "belum_pasti", "ruam", "perlu_ditinjau"),
+            ("Tidak ada reaksi", None, "sulit bernapas", "tanda_bahaya_darurat"),
+            ("Bercak di pipi", "perubahan_kulit", "", "perlu_ditinjau"),
+        ]:
+            with self.subTest(observed=observed, notes=notes):
+                row = FoodResponse(observed_response=observed, symptom_category=category,
+                                   caregiver_notes=notes)
+                self.assertEqual(classify_food_response(row), expected)

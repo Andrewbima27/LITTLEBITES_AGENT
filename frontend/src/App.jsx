@@ -1,3 +1,4 @@
+import ObservationForm from './components/ObservationForm'
 
 import { useRef, useState, useEffect, useMemo, useCallback } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -248,7 +249,8 @@ function getResponseCount(introduction) {
 function ObservationBadge({ status }) {
   const labels = {
     tercatat_tanpa_reaksi: 'Tercatat tanpa reaksi',
-    perlu_ditinjau: 'Perlu diwaspadai',
+    belum_ada_respons: 'Menunggu respons',
+    perlu_ditinjau: 'Perlu diawasi',
     tanda_bahaya_darurat: 'Tanda bahaya',
     respons_belum_jelas: 'Respons belum jelas',
   }
@@ -513,12 +515,6 @@ function ParentDashboard({ user, onLogout }) {
 
   // Caregiver response
   const [selectedIntroductionId, setSelectedIntroductionId] = useState('')
-  const [observedResponse, setObservedResponse] = useState('')
-  const [caregiverNotes, setCaregiverNotes] = useState('')
-  const [symptomCategory, setSymptomCategory] = useState('')
-  const [onsetMinutes, setOnsetMinutes] = useState('')
-  const [severity, setSeverity] = useState('')
-  const [actionTaken, setActionTaken] = useState('')
   const [loadingResponse, setLoadingResponse] = useState(false)
   const [responseMessage, setResponseMessage] = useState('')
   const [responseError, setResponseError] = useState('')
@@ -832,11 +828,8 @@ function ParentDashboard({ user, onLogout }) {
   // SAVE CAREGIVER RESPONSE
   // ===================================================
 
-  async function handleSaveResponse(event) {
-    event.preventDefault()
-
-    if (!selectedIntroductionId) return
-
+  async function handleSaveResponse(observation) {
+    if (!selectedIntroductionId || loadingResponse) return
     clearSearch()
     setLoadingResponse(true)
     setResponseMessage('')
@@ -850,25 +843,13 @@ function ParentDashboard({ user, onLogout }) {
         },
         body: JSON.stringify({
           introduction_id: Number(selectedIntroductionId),
-          observed_response: observedResponse.trim(),
-          caregiver_notes: caregiverNotes,
-          symptom_category: symptomCategory || null,
-          onset_minutes:
-            onsetMinutes === '' ? null : Number(onsetMinutes),
-          severity: severity || null,
-          action_taken: actionTaken || null,
+          ...observation,
         }),
       })
 
       if (saved.emergency_alert) setUrgent({ affected_foods: [] })
       setResponseMessage('Respons pengamatan berhasil disimpan.')
 
-      setObservedResponse('')
-      setCaregiverNotes('')
-      setSymptomCategory('')
-      setOnsetMinutes('')
-      setSeverity('')
-      setActionTaken('')
       setSelectedIntroductionId('')
 
       await loadFoodIntroductions(selectedBabyId)
@@ -2147,6 +2128,7 @@ function ParentDashboard({ user, onLogout }) {
                         </section>
 
 
+                        {responseMessage && <p role="status" className="lb-success-message">{responseMessage}</p>}
                         {/* TIMELINE RIWAYAT */}
 
                         <section className="lb-panel lb-timeline-panel">
@@ -2312,6 +2294,7 @@ function ParentDashboard({ user, onLogout }) {
                                       <button
                                         type="button"
                                         className="lb-add-response"
+                                        disabled={loadingResponse}
                                         onClick={() => {
                                           setSelectedIntroductionId(
                                             isResponseOpen
@@ -2319,12 +2302,6 @@ function ParentDashboard({ user, onLogout }) {
                                               : String(item.introduction_id)
                                           )
 
-                                          setObservedResponse('')
-                                          setCaregiverNotes('')
-                                          setSymptomCategory('')
-                                          setOnsetMinutes('')
-                                          setSeverity('')
-                                          setActionTaken('')
                                           setResponseMessage('')
                                           setResponseError('')
                                         }}
@@ -2345,167 +2322,12 @@ function ParentDashboard({ user, onLogout }) {
 
                                       {isResponseOpen && (
 
-                                        <form
-                                          className="lb-response-form"
-                                          onSubmit={handleSaveResponse}
-                                        >
-
-                                          <div className="lb-response-form-heading">
-                                            <h4>Respons pengamatan</h4>
-
-                                            <p>
-                                              Jika anak sedang sesak napas, tersedak hingga sulit bernapas, atau tidak merespons, segera cari pertolongan darurat. Jangan menunggu pengisian formulir.
-                                            </p>
-                                          </div>
-
-
-                                          <div className="lb-form-group">
-                                            <label>Respons yang diamati</label>
-
-                                            <input
-                                              value={observedResponse}
-                                              onChange={event =>
-                                                setObservedResponse(event.target.value)
-                                              }
-                                              placeholder="Contoh: Muncul ruam atau Tidak ada reaksi"
-                                              required
-                                            />
-                                          </div>
-
-
-                                          <div className="lb-form-group">
-                                            <label>Catatan pengasuh</label>
-
-                                            <textarea
-                                              rows={3}
-                                              value={caregiverNotes}
-                                              onChange={event =>
-                                                setCaregiverNotes(event.target.value)
-                                              }
-                                              placeholder="Tuliskan pengamatan tambahan..."
-                                            />
-                                          </div>
-
-
-                                          <div className="lb-form-two-columns">
-
-                                            <div className="lb-form-group">
-                                              <label>Kategori pengamatan</label>
-
-                                              <select
-                                                value={symptomCategory}
-                                                onChange={event =>
-                                                  setSymptomCategory(event.target.value)
-                                                }
-                                              >
-                                                <option value="">
-                                                  Tidak dipilih
-                                                </option>
-
-                                                <option value="perubahan_kulit">
-                                                  Perubahan kulit
-                                                </option>
-
-                                                <option value="perubahan_pencernaan">
-                                                  Perubahan pencernaan
-                                                </option>
-
-                                                <option value="perubahan_pernapasan">
-                                                  Perubahan pernapasan
-                                                </option>
-
-                                                <option value="perubahan_perilaku">
-                                                  Perubahan perilaku
-                                                </option>
-
-                                                <option value="lainnya">
-                                                  Lainnya
-                                                </option>
-                                              </select>
-                                            </div>
-
-
-                                            <div className="lb-form-group">
-                                              <label>Waktu kemunculan</label>
-
-                                              <input
-                                                type="number"
-                                                min="0"
-                                                value={onsetMinutes}
-                                                onChange={event =>
-                                                  setOnsetMinutes(event.target.value)
-                                                }
-                                                placeholder="Menit"
-                                              />
-                                            </div>
-
-                                          </div>
-
-
-                                          <div className="lb-form-group">
-                                            <label>Tingkat keparahan yang diamati</label>
-
-                                            <select
-                                              value={severity}
-                                              onChange={event =>
-                                                setSeverity(event.target.value)
-                                              }
-                                            >
-                                              <option value="">
-                                                Tidak diketahui / belum dicatat
-                                              </option>
-
-                                              <option value="ringan">Ringan</option>
-                                              <option value="sedang">Sedang</option>
-                                              <option value="berat">Berat</option>
-                                              <option value="tidak_diketahui">
-                                                Tidak diketahui
-                                              </option>
-                                            </select>
-                                          </div>
-
-
-                                          <div className="lb-form-group">
-                                            <label>Tindakan pengasuh</label>
-
-                                            <textarea
-                                              rows={2}
-                                              value={actionTaken}
-                                              onChange={event =>
-                                                setActionTaken(event.target.value)
-                                              }
-                                              placeholder="Tindakan yang dilakukan..."
-                                            />
-                                          </div>
-
-
-                                          <button
-                                            type="submit"
-                                            className="lb-button lb-button-primary"
-                                            disabled={
-                                              loadingResponse ||
-                                              !observedResponse.trim()
-                                            }
-                                          >
-                                            {loadingResponse
-                                              ? 'Menyimpan...'
-                                              : 'Simpan respons'}
-                                          </button>
-
-
-                                          {responseMessage && (
-                                            <div className="lb-success-message">
-                                              {responseMessage}
-                                            </div>
-                                          )}
-
-                                          {responseError && (
-                                            <div className="lb-inline-error">
-                                              {responseError}
-                                            </div>
-                                          )}
-
-                                        </form>
+                                        <ObservationForm
+                                          food={foodName}
+                                          onSave={handleSaveResponse}
+                                          pending={loadingResponse}
+                                          error={responseError}
+                                        />
 
                                       )}
 
@@ -3455,24 +3277,7 @@ function AdminDashboard({ user, onLogout }) {
       String(item.email || '').toLowerCase().includes(term)
   })
 
-  const reviewLabels = {
-    belum_ditinjau: 'Belum ditinjau',
-    sudah_ditinjau: 'Sudah ditinjau',
-    perlu_ditinjau: 'Perlu ditinjau',
-    respons_belum_jelas: 'Respons belum jelas',
-    belum_dikategorikan: 'Belum dikategorikan',
-  }
-
-  function statusLabel(status) {
-    return reviewLabels[status] || status || 'Tidak tersedia'
-  }
-
-  function statusClass(status) {
-    if (status === 'sudah_ditinjau') return 'is-reviewed'
-    if (status === 'perlu_ditinjau') return 'is-warning'
-    if (status === 'respons_belum_jelas') return 'is-unclear'
-    return 'is-pending'
-  }
+  const counts = dashboardData?.observation_counts || {}
 
   const statCards = [
     { label: 'Akun orang tua', value: summary.total_parent_accounts, icon: Users, note: 'Pengguna terdaftar' },
@@ -3595,8 +3400,8 @@ function AdminDashboard({ user, onLogout }) {
                   <div className="lb-admin-highlight-row">
                     <div className="lb-admin-pending-card">
                       <div className="lb-admin-pending-icon"><CircleAlert size={21} /></div>
-                      <div><span>Respons menunggu peninjauan</span><strong>{Number(summary.pending_reviews || 0).toLocaleString('id-ID')}</strong></div>
-                      <small>Perlu diperiksa sesuai prosedur peninjauan.</small>
+                      <div><span>Catatan tanda bahaya</span><strong>{Number(counts.tanda_bahaya_darurat || 0).toLocaleString('id-ID')}</strong></div>
+                      <small>Jumlah respons yang ditandai otomatis.</small>
                     </div>
                     <div className="lb-admin-mini-card">
                       <span>Total bahan pangan</span>
@@ -3613,18 +3418,19 @@ function AdminDashboard({ user, onLogout }) {
                   <div className="lb-admin-two-columns">
                     <section className="lb-admin-panel">
                       <div className="lb-admin-panel-heading">
-                        <div><span className="lb-eyebrow">REVIEW STATUS</span><h2>Status peninjauan</h2></div>
+                        <div><span className="lb-eyebrow">OBSERVASI</span><h2>Status pengamatan</h2></div>
                       </div>
-                      {dashboardData?.review_summary?.length ? (
+                      {Object.keys(counts).length ? (
                         <div className="lb-admin-status-list">
-                          {dashboardData.review_summary.map(item => (
-                            <div className="lb-admin-status-row" key={item.status}>
-                              <span className={`lb-status-pill ${statusClass(item.status)}`}>{statusLabel(item.status)}</span>
-                              <strong>{item.total}</strong>
+                          {Object.entries(counts).map(([status, total]) => (
+                            <div className="lb-admin-status-row" key={status}>
+                              <ObservationBadge status={status} />
+                              <strong>{total}</strong>
                             </div>
                           ))}
                         </div>
-                      ) : <p className="lb-admin-empty-text">Belum ada data peninjauan.</p>}
+                      ) : <p className="lb-admin-empty-text">Belum ada data pengamatan.</p>}
+                      <p className="lb-observation-help">Menunggu respons dihitung per pengenalan tanpa respons. Empat status lain dihitung per respons pengasuh.</p>
                     </section>
 
                     <section className="lb-admin-panel">
@@ -3662,7 +3468,7 @@ function AdminDashboard({ user, onLogout }) {
                                 <td>{item.baby_name}</td>
                                 <td>{item.food_name}</td>
                                 <td className="lb-admin-response-cell">{item.observed_response}</td>
-                                <td><span className={`lb-status-pill ${statusClass(item.review_status)}`}>{statusLabel(item.review_status)}</span></td>
+                                <td><ObservationBadge status={item.observation_status} /></td>
                               </tr>
                             ))}
                           </tbody>
@@ -3685,7 +3491,7 @@ function AdminDashboard({ user, onLogout }) {
                   <h1>Data <em>pengguna.</em></h1>
                   <p>Lihat akun orang tua, profil bayi, dan riwayat pengenalan pangan.</p>
                 </div>
-                <button type="button" className="lb-button lb-button-ghost" onClick={loadAdminData} disabled={loading}>
+                <button type="button" className="lb-button lb-button-ghost" onClick={() => { loadAdminData(); if (selectedUserId) openUserDetail(selectedUserId) }} disabled={loading || detailLoading}>
                   <RefreshCw size={16} className={loading ? 'lb-spin' : ''} /> Perbarui
                 </button>
               </div>
@@ -3740,7 +3546,7 @@ function AdminDashboard({ user, onLogout }) {
                         <div><strong>{userDetail.summary?.total_babies || 0}</strong><span>Profil bayi</span></div>
                         <div><strong>{userDetail.summary?.total_introductions || 0}</strong><span>Catatan pangan</span></div>
                         <div><strong>{userDetail.summary?.total_responses || 0}</strong><span>Respons</span></div>
-                        <div><strong>{userDetail.summary?.pending_reviews || 0}</strong><span>Belum ditinjau</span></div>
+                        <div><strong>{userDetail.summary?.unanswered || 0}</strong><span>Menunggu respons</span></div>
                       </div>
 
                       <div className="lb-admin-babies">
@@ -3763,15 +3569,15 @@ function AdminDashboard({ user, onLogout }) {
                                     {introduction.notes && <p className="lb-admin-caregiver-note">Catatan: {introduction.notes}</p>}
                                     {introduction.responses?.length ? introduction.responses.map(response => (
                                       <div className="lb-admin-response-detail" key={response.response_id}>
-                                        <div><strong>{response.observed_response}</strong><span className={`lb-status-pill ${statusClass(response.review_status)}`}>{statusLabel(response.review_status)}</span></div>
-                                        {response.symptom_category && <small>Gejala: {response.symptom_category}</small>}
+                                        <div><strong>{response.observed_response}</strong><ObservationBadge status={response.observation_status} /></div>
+                                        {response.symptom_category && <small>Kategori · {response.symptom_category.replaceAll('_', ' ')}</small>}
                                         {response.onset_minutes != null && <small>Waktu muncul: {response.onset_minutes} menit</small>}
                                         {response.severity && <small>Keparahan: {response.severity}</small>}
                                         {response.caregiver_notes && <p>{response.caregiver_notes}</p>}
                                         {response.action_taken && <small>Tindakan: {response.action_taken}</small>}
                                         <small>Dicatat: {formatDate(response.recorded_at)}</small>
                                       </div>
-                                    )) : <p className="lb-admin-no-response">Belum ada respons yang dicatat.</p>}
+                                    )) : <ObservationBadge status="belum_ada_respons" />}
                                   </div>
                                 ))}
                               </div>
