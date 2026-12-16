@@ -2333,6 +2333,10 @@ a {
 ===================================================== */
 
 .lb-candidate-search-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 30%);
+  align-items: center;
+  gap: 20px;
   padding: 27px;
 
   border: 1px solid #e4eade;
@@ -2341,7 +2345,7 @@ a {
   background:
     linear-gradient(135deg, #edf2e8, #f6f2e9);
 
-  margin-bottom: 27px;
+  margin-bottom: 16px;
 }
 
 .lb-search-panel-copy h2 {
@@ -2356,12 +2360,12 @@ a {
 .lb-search-panel-copy p {
   color: var(--lb-muted);
   font-size: 10px;
-  margin: 0 0 22px;
+  margin: 0;
 }
 
 .lb-candidate-search-panel > .lb-form-group {
-  max-width: 360px;
-  margin-bottom: 17px;
+  min-width: 0;
+  margin: 0;
 }
 
 .lb-candidate-input-row {
@@ -5105,29 +5109,97 @@ textarea:focus-visible {
   }
 }
 
-.lb-age-guide {
-  margin: 16px 0;
-  background: #ffffffd9;
-  color: #365741;
-  font-size: 14px;
+.lb-candidate-search-panel > :not(.lb-search-panel-copy, .lb-form-group) { grid-column: 1 / -1; }
+.lb-candidate-input-row .lb-search-field { min-width: 0; }
+.lb-candidate-input-row .lb-button { min-height: 48px; }
+.lb-personal-choice {
+  display: flex;
+  gap: 6px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: #627463;
+  font-size: 12px;
 }
-
-.lb-age-guide p {
-  margin: 4px 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: inherit;
-}
-
-.lb-age-guide a {
+.lb-personal-choice button, .lb-history-status button, .lb-age-guide a {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  color: inherit;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
   font-size: 12px;
   font-weight: 700;
+  color: #42674d;
+  text-decoration: none;
+  cursor: pointer;
+  overflow-wrap: anywhere;
 }
-
+.lb-personal-choice button {
+  padding: 9px 14px;
+  background: #ffffffcf;
+  border: 1px solid #d9e3d4;
+  border-radius: 24px;
+}
+.lb-personal-choice button:hover { background: white; border-color: #709078; }
+.lb-history-status button:hover, .lb-age-guide a:hover { text-decoration: underline; }
+.lb-search-context {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.lb-search-context > * {
+  display: block;
+  min-width: 0;
+  background: white;
+  border: 1px solid #e5e9df;
+  border-radius: 18px;
+  margin: 0;
+  padding: 20px 22px;
+  color: #365741;
+}
+.lb-search-context h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 600 18px "Fraunces", serif;
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.lb-search-context h3 svg { flex-shrink: 0; color: #64866b; }
+.lb-search-context small {
+  font: 600 11px "DM Sans", sans-serif;
+  border-radius: 18px;
+  background: #edf3e9;
+  padding: 5px 10px;
+  margin-left: auto;
+}
+.lb-search-context p {
+  color: #536853;
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 6px 0;
+}
+.lb-history-rows { max-height: 190px; overflow: auto; }
+.lb-history-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.lb-history-line + .lb-history-line { border-top: 1px solid #eef1ea; }
+.lb-history-line strong span { margin-right: 5px; }
+@media (max-width: 760px) {
+  .lb-candidate-search-panel { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .lb-search-context { gap: 12px; }
+  .lb-search-context > * { padding: 17px; }
+  .lb-personal-choice span { display: none; }
+  .lb-personal-choice button { width: 100%; justify-content: center; min-height: 44px; }
+}
 .lb-age-alert {
   background: #fff6e6;
   border-color: #ebd9bb;
@@ -5136,18 +5208,7 @@ textarea:focus-visible {
 
 .lb-age-alert svg { color: inherit; }
 
-.lb-history-status {
-  max-height: 175px;
-  overflow: auto;
-  padding: 14px 17px;
-  margin-bottom: 16px;
-  border-radius: 13px;
-  background: #ffffffd9;
-  color: #365741;
-  font-size: 14px;
-}
-
-.lb-history-status p, .lb-urgent p {
+.lb-urgent p {
   margin: 5px 0;
   color: inherit;
   font-size: 14px;
@@ -5204,3 +5265,15 @@ textarea:focus-visible {
 .lb-observation-help { margin: 10px 0 0; font-size: 12px; line-height: 1.6; color: #536653; }
 .lb-observation-help.lb-urgent { color: #843629; padding: 12px; border-radius: 12px; }
 .lb-review-status[data-status="belum_ada_respons"] { background: #edf0ed; color: #48554a; }
+
+.lb-age-guide > div, .lb-search-context .lb-history-status {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.lb-search-context a, .lb-history-status button {
+  margin-top: auto;
+  padding-top: 12px;
+  align-self: flex-start;
+}
+.lb-results-area, .lb-search-context + .lb-error-box { scroll-margin-top: 105px; }

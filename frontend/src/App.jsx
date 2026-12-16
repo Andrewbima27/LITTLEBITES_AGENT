@@ -150,14 +150,13 @@ function AgeGuide({ baby }) {
   return (
     <div className={`lb-info-strip lb-age-guide${allowed ? '' : ' lb-age-alert'}`}
       role={allowed ? 'status' : 'alert'}>
-      <Icon size={19} />
       <div>
-        <strong>{allowed ? 'Panduan WHO' : 'Pencarian ditunda'} · {baby.nickname}
-          {months != null && ` · ${months} bulan`}
-        </strong>
+        <h3><Icon size={18} />{allowed ? 'Panduan WHO' : 'Pencarian ditunda'}
+          {months != null && <small>{months} bulan</small>}
+        </h3>
         {allowed ? (
           <>
-            <p>{months < 9 ? '2–3' : '3–4'} kali makan sehari.{' '}
+            <p><b>{months < 9 ? '2–3' : '3–4'} kali makan sehari.</b>{' '}
               {months < 9 ? 'Mulai dengan makanan lumat atau lembut.'
                 : months < 12 ? 'Tingkatkan tekstur bertahap, misalnya cincangan lembut.'
                 : 'Sesuaikan makanan keluarga dengan kemampuan anak. Tawarkan 1–2 selingan bergizi bila diinginkan.'}
@@ -214,10 +213,10 @@ function getInitials(name = '') {
 function getFoodEmoji(name = '') {
   const value = name.toLowerCase()
 
+  if (value.includes('telur')) return '🥚'
   if (value.includes('ikan')) return '🐟'
   if (value.includes('ayam')) return '🍗'
   if (value.includes('daging')) return '🥩'
-  if (value.includes('telur')) return '🥚'
   if (value.includes('apel')) return '🍎'
   if (value.includes('pisang')) return '🍌'
   if (value.includes('pepaya')) return '🍈'
@@ -527,6 +526,16 @@ function ParentDashboard({ user, onLogout }) {
   const [hasSearched, setHasSearched] = useState(false)
   const [recommendationMessage, setRecommendationMessage] = useState('')
   const searchVersion = useRef(0)
+  const revealResults = useRef(false)
+  const showSearchFeedback = useCallback(node => {
+    if (!node || !revealResults.current) return
+    revealResults.current = false
+    requestAnimationFrame(() => {
+      if (node.isConnected && node.getBoundingClientRect().top > window.innerHeight * 0.6) {
+        node.scrollIntoView({ block: 'start' })
+      }
+    })
+  }, [])
 
   const historyVersion = useRef(0)
   const [history, setHistory] = useState(null)
@@ -555,6 +564,7 @@ function ParentDashboard({ user, onLogout }) {
   }
 
   function clearSearch() {
+    revealResults.current = false
     searchVersion.current++
     setSearchResults([])
     setSearchError('')
@@ -869,6 +879,7 @@ function ParentDashboard({ user, onLogout }) {
   async function handleSearch(personal = false) {
     if ((!personal && !candidateSearch.trim()) || !canSearch || loadingSearch) return
     if (personal) setCandidateSearch('')
+    revealResults.current = true
     const version = ++searchVersion.current
 
     setLoadingSearch(true)
@@ -2407,7 +2418,7 @@ function ParentDashboard({ user, onLogout }) {
 
                         <div className="lb-search-panel-copy">
                           <span className="lb-eyebrow">
-                            PERSONALIZED FOOD SEARCH
+                            PENCARIAN PERSONAL
                           </span>
 
                           <h2>
@@ -2445,29 +2456,6 @@ function ParentDashboard({ user, onLogout }) {
                           </select>
                         </div>
 
-
-                        <AgeGuide baby={activeBaby} />
-                        {inRange && !urgent && !canSearch && (
-                          <p role="status">{saving || loadingIntroductions ? 'Memeriksa riwayat…' : 'Riwayat belum tersedia. Muat ulang halaman untuk mencoba lagi.'}</p>
-                        )}
-                        {inRange && history?.length > 0 && (
-                          <div className="lb-history-status">
-                            <strong>Catatan {activeBaby.nickname}</strong>
-                            {history.map(row => (
-                              <p key={row.food_id}>{row.food_name} · {{
-                                tercatat_tanpa_reaksi: 'Tercatat tanpa reaksi',
-                                tanda_bahaya_darurat: 'Tanda bahaya',
-                                perlu_ditinjau: 'Ada catatan gejala atau kekhawatiran. Tinjau bersama dokter sebelum mencoba lagi.',
-                                belum_ada_respons: 'Belum ada respons. Lengkapi Catatan MPASI.',
-                              }[row.status] || 'Respons belum jelas. Periksa Catatan MPASI.'}</p>
-                            ))}
-                          </div>
-                        )}
-                        {canSearch && tolerated.length > 0 && (
-                          <button className="lb-button lb-button-primary" disabled={loadingSearch} onClick={() => handleSearch(true)}>
-                            <Sparkles size={16} /> Rekomendasi untuk {activeBaby.nickname}
-                          </button>
-                        )}
 
                         {canSearch && (
                           <div className="lb-candidate-input-row">
@@ -2518,11 +2506,43 @@ function ParentDashboard({ user, onLogout }) {
                           </div>
                         )}
 
+                        {inRange && !urgent && !canSearch && (
+                          <p role="status">{saving || loadingIntroductions ? 'Memeriksa riwayat…' : 'Riwayat belum tersedia. Muat ulang halaman untuk mencoba lagi.'}</p>
+                        )}
+                        {canSearch && tolerated.length > 0 && (
+                          <div className="lb-personal-choice">
+                            <span>Belum punya ide?</span>
+                            <button disabled={loadingSearch} onClick={() => handleSearch(true)}>
+                              <Sparkles size={16} /> Rekomendasi untuk {activeBaby.nickname} <ArrowRight size={15} />
+                            </button>
+                          </div>
+                        )}
                       </section>
+
+                      <div className="lb-search-context">
+                        <AgeGuide baby={activeBaby} />
+                        {inRange && history?.length > 0 && (
+                          <section className="lb-history-status">
+                            <h3><NotebookPen size={18} /> Catatan {activeBaby.nickname}</h3>
+                            <div className="lb-history-rows">
+                              {history.map(row => (
+                                <div className="lb-history-line" key={row.food_id}>
+                                  <strong><span aria-hidden="true">{getFoodEmoji(row.food_name)}</span> {row.food_name}</strong>
+                                  <ObservationBadge status={row.status} />
+                                </div>
+                              ))}
+                            </div>
+                            {history.some(row => row.status === 'perlu_ditinjau') && (
+                              <p>Diskusikan pangan berlabel “Perlu diawasi” dengan dokter sebelum mencoba lagi.</p>
+                            )}
+                            <button onClick={() => navigate('catatan')}>Buka Catatan MPASI <ArrowRight size={14} /></button>
+                          </section>
+                        )}
+                      </div>
 
 
                       {searchError && (
-                        <div className="lb-error-box">
+                        <div className="lb-error-box" ref={showSearchFeedback}>
                           <CircleAlert size={20} />
                           <p>{searchError}</p>
                         </div>
@@ -2539,7 +2559,7 @@ function ParentDashboard({ user, onLogout }) {
 
                       {canSearch && hasSearched && !loadingSearch && !searchError && (
 
-                        <div className="lb-results-area">
+                        <div className="lb-results-area" ref={showSearchFeedback}>
 
                           <div className="lb-results-heading">
                             <div>
