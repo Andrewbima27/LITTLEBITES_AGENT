@@ -29,6 +29,8 @@ NO_SYMPTOM_VALUES = {
 
 NO_REACTION_PHRASES = {
     "tidak ada reaksi",
+    "tanpa reaksi",
+    "tidak ada reaksi yang diamati",
     "ga ada reaksi",
     "gak ada reaksi",
     "nggak ada reaksi",
@@ -89,6 +91,10 @@ EMERGENCY_KEYWORDS = {
     "tidak sadar",
     "kejang",
     "sesak napas",
+    "tidak bisa bernapas",
+    "tidak bisa bernafas",
+    "napas terhenti",
+    "tersedak",
     "sesak nafas",
     "nafas sulit",
     "sulit menelan",
@@ -117,8 +123,8 @@ SEVERE_VALUES = {
 }
 
 NEGATION_PATTERN = re.compile(
-    r"\b(?:tidak|tak|ga|gak|nggak|enggak|belum|bukan)\b"
-    r"(?:\s+\w+){0,4}\s*$"
+    r"\b(?:tidak|tak|ga|gak|nggak|enggak|belum|bukan|tanpa)\b"
+    r"(?:\s+(?:ada|muncul|mengalami|terlihat|menunjukkan|timbul|disertai|gejala|merasa))*\s*$"
 )
 
 
@@ -153,6 +159,10 @@ NEGATION_CUES = {
 
 UNCERTAINTY_PHRASES = {
     "belum yakin",
+    "belum tahu",
+    "tidak tahu",
+    "tidak pasti",
+    "ragu",
     "tidak yakin",
     "belum dapat dipastikan",
     "belum jelas",
@@ -244,31 +254,6 @@ def has_positive_keyword(text, keywords):
 
     return False
 
-def has_negated_keyword(text, keywords):
-
-    text = normalize_text(text)
-
-    clauses = re.split(
-        r"[,;.!?]|\b(?:tetapi|namun|tapi|melainkan)\b",
-        text
-    )
-
-    for clause in clauses:
-
-        for keyword in keywords:
-
-            for match in re.finditer(
-                re.escape(keyword),
-                clause
-            ):
-
-                prefix = clause[:match.start()]
-
-                if NEGATION_PATTERN.search(prefix):
-                    return True
-
-    return False
-
 # ==========================================
 # 3. KLASIFIKASI RESPONS PANGAN
 # ==========================================
@@ -297,9 +282,13 @@ def classify_food_response_detail(response):
         response.severity
     )
 
-    combined_text = (
-        observed + " " + caregiver_notes
-    ).strip()
+    # Negasi hanya berlaku di dalam satu kolom dan satu klausa.
+    clauses = [
+        part.strip()
+        for field in (observed, caregiver_notes)
+        for part in re.split(r"[,;.!?]|\b(?:tapi|tetapi|namun|lalu|kemudian)\b", field)
+        if part.strip()
+    ]
 
     review_status = normalize_text(
         response.review_status
@@ -314,9 +303,8 @@ def classify_food_response_detail(response):
         symptom in EMERGENCY_CATEGORIES
     )
 
-    emergency_text = has_positive_keyword(
-        combined_text,
-        EMERGENCY_KEYWORDS,
+    emergency_text = any(
+        has_positive_keyword(part, EMERGENCY_KEYWORDS) for part in clauses
     )
 
     severe_response = (
@@ -368,14 +356,8 @@ def classify_food_response_detail(response):
         symptom not in NO_SYMPTOM_VALUES
     )
 
-    symptom_text = has_positive_keyword(
-        combined_text,
-        SYMPTOM_KEYWORDS,
-    )
-
-    negated_symptom_text = has_negated_keyword(
-        combined_text,
-        SYMPTOM_KEYWORDS,
+    symptom_text = any(
+        has_positive_keyword(part, SYMPTOM_KEYWORDS) for part in clauses
     )
 
     reported_severity = (
@@ -386,6 +368,7 @@ def classify_food_response_detail(response):
         structured_symptom
         or symptom_text
         or reported_severity
+        or any(phrase in part for part in clauses for phrase in UNCERTAINTY_PHRASES)
     ):
 
         return {
@@ -402,18 +385,12 @@ def classify_food_response_detail(response):
     # --------------------------------------
 
     explicit_no_reaction = any(
-        phrase in combined_text
-        for phrase in NO_REACTION_PHRASES
+        re.search(r"\b" + re.escape(phrase) + r"\b", part)
+        for part in clauses for phrase in NO_REACTION_PHRASES
     )
 
-    if (
-        explicit_no_reaction
-        or (
-            negated_symptom_text
-            and not symptom_text
-        )
-    ):
-
+    # "Tidak ada ruam" saja belum menjelaskan respons secara keseluruhan.
+    if explicit_no_reaction:
         return {
             "status": "tercatat_tanpa_reaksi",
             "urgency": "normal",

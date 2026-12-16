@@ -5118,3 +5118,31 @@ textarea:focus-visible {
 }
 
 .lb-age-alert svg { color: inherit; }
+
+.lb-history-status {
+  max-height: 175px;
+  overflow: auto;
+  padding: 14px 17px;
+  margin-bottom: 16px;
+  border-radius: 13px;
+  background: #ffffffd9;
+  color: #365741;
+  font-size: 14px;
+}
+
+.lb-history-status p, .lb-urgent p {
+  margin: 5px 0;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.lb-urgent {
+  scroll-margin-top: 110px;
+  margin: 0 0 20px;
+  background: #fff0eb;
+  border-color: #ebc6b8;
+  color: #843629;
+}
+
+.lb-urgent svg { color: inherit; }

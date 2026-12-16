@@ -46,12 +46,13 @@ from app.schemas import (
     FoodIntroductionCreate,
     FoodIntroductionResponse,
     FoodResponseCreate,
-    FoodResponseOutput
+    SavedFoodResponse
 )
 
 from fastapi.middleware.cors import CORSMiddleware
 from app.safety_validator import (
     check_food_safety,
+    classify_food_response,
     get_baby_food_history as get_safety_food_history,
 )
 
@@ -288,7 +289,9 @@ def search_recommendation_candidates(
     safety_history = get_safety_food_history(
         db=db,
         baby_id=baby_id,
-    ) or []
+    )
+    if safety_history is None:
+        raise HTTPException(status_code=503, detail="Riwayat belum dapat diperiksa. Coba lagi.")
 
     emergency_foods = [
         {
@@ -836,7 +839,7 @@ def get_food_introductions(
 
 @app.post(
     "/food-responses",
-    response_model=FoodResponseOutput,
+    response_model=SavedFoodResponse,
     status_code=201
 )
 def create_food_response(
@@ -875,6 +878,7 @@ def create_food_response(
     db.commit()
     db.refresh(new_response)
 
+    new_response.emergency_alert = classify_food_response(new_response) == "tanda_bahaya_darurat"
     return new_response
 
 @app.get("/food-items")

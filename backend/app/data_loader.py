@@ -1,3 +1,4 @@
+from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -14,12 +15,16 @@ def load_food_data():
             f"Dataset tidak ditemukan: {DATASET_PATH}"
         )
 
-    df = pd.read_excel(
-        DATASET_PATH,
+    return _read_food_data(DATASET_PATH, DATASET_PATH.stat().st_mtime_ns)
+
+
+@lru_cache(maxsize=1)
+def _read_food_data(path, modified_ns):
+    """Share the read-only catalog until the workbook changes."""
+    return pd.read_excel(
+        path,
         sheet_name="data_lengkap"
     )
-
-    return df
 
 
 def get_food_list():

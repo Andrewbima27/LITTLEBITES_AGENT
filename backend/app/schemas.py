@@ -78,6 +78,10 @@ class FoodResponseOutput(BaseModel):
     recorded_at: datetime
 
 
+class SavedFoodResponse(FoodResponseOutput):
+    emergency_alert: bool
+
+
 class FoodIntroductionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
