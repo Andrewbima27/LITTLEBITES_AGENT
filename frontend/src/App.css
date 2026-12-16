@@ -5087,3 +5087,34 @@ textarea:focus-visible {
     border-color: #dce8d8;
   }
 }
+
+.lb-age-guide {
+  margin: 16px 0;
+  background: #ffffffd9;
+  color: #365741;
+  font-size: 14px;
+}
+
+.lb-age-guide p {
+  margin: 4px 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: inherit;
+}
+
+.lb-age-guide a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lb-age-alert {
+  background: #fff6e6;
+  border-color: #ebd9bb;
+  color: #794719;
+}
+
+.lb-age-alert svg { color: inherit; }

@@ -284,3 +284,35 @@ def evaluate_rules(age_days: int | None):
 
         "medical_safety_confirmed": False
     }
+
+
+def assess_profile_age(birth_date, today=None):
+    """Keep WHO-04's 180-day minimum and restrict searches to completed months 6–23."""
+    from calendar import monthrange
+    from datetime import date
+
+    today = today or date.today()
+    days = (today - birth_date).days if birth_date else None
+    result = evaluate_rules(days)
+    result.update(age_days=days, months=None, medical_safety_confirmed=False)
+    if days is None or days < 0:
+        result.update(can_continue=False, message="Periksa tanggal lahir anak di Profil Bayi.")
+        return result
+
+    months = (today.year - birth_date.year) * 12 + today.month - birth_date.month
+    anniversary = min(birth_date.day, monthrange(today.year, today.month)[1])
+    months -= int(today.day < anniversary)
+    result["months"] = months
+    if months < 6 or months >= 24:
+        message = (
+            "Belum waktunya memulai MPASI. WHO menganjurkan MPASI mulai usia 6 bulan."
+            if months < 6 else
+            "Usia anak sudah di luar cakupan rekomendasi LITTLEBITES (6–23 bulan). "
+            "Tetap berikan makanan keluarga bergizi seimbang sesuai kemampuan anak."
+        )
+        result.update(can_continue=False, decision="HOLD_MPASI_RECOMMENDATION", message=message)
+        result.setdefault("rule_results", []).append({
+            "rule_id": "APP_AGE_RANGE", "rule_name": "Cakupan usia LITTLEBITES",
+            "status": "OUT_OF_SCOPE", "message": message,
+        })
+    return result

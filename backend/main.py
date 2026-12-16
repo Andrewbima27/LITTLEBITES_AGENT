@@ -1,4 +1,3 @@
-from datetime import date
 from fastapi.security import (
     HTTPBearer,
     HTTPAuthorizationCredentials
@@ -22,7 +21,7 @@ from app.rule_engine import (
     get_all_rules,
     get_rules_by_status,
     get_rule_readiness,
-    evaluate_rules
+    assess_profile_age
 )
 from app.data_loader import (
     get_food_list,
@@ -279,15 +278,8 @@ def search_recommendation_candidates(
     # STAGE 1: WHO AGE ELIGIBILITY CHECK
     # ======================================
 
-    birth_date = baby.birth_date
-
-    age_days = (
-        (date.today() - birth_date).days
-        if birth_date else None
-    )
-
-    age_assessment = evaluate_rules(age_days)
-
+    age_assessment = assess_profile_age(baby.birth_date)
+    age_days = age_assessment["age_days"]
 
     # ======================================
     # STAGE 1A: GLOBAL EMERGENCY SAFETY GATE

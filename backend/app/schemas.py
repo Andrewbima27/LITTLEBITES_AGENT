@@ -1,7 +1,8 @@
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field
+from app.rule_engine import assess_profile_age
 
 
 class UserCreate(BaseModel):
@@ -30,6 +31,13 @@ class BabyProfileResponse(BaseModel):
     user_id: int
     nickname: str
     birth_date: date
+
+
+    @computed_field
+    @property
+    def mpasi_age(self) -> dict:
+        assessment = assess_profile_age(self.birth_date)
+        return {key: assessment[key] for key in ("months", "can_continue", "message")}
 
 
 class FoodIntroductionCreate(BaseModel):

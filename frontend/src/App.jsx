@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useRef, useState, useEffect, useMemo, useCallback } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   Apple, ArrowLeft, ArrowRight, ArrowUpRight, Baby,
@@ -140,6 +140,39 @@ function formatDate(value) {
 }
 
 
+function AgeGuide({ baby }) {
+  if (!baby) return null
+  const age = baby.mpasi_age
+  const months = age?.months
+  const allowed = age?.can_continue
+  const Icon = allowed ? BookOpen : CircleAlert
+  return (
+    <div className={`lb-info-strip lb-age-guide${allowed ? '' : ' lb-age-alert'}`}
+      role={allowed ? 'status' : 'alert'}>
+      <Icon size={19} />
+      <div>
+        <strong>{allowed ? 'Panduan WHO' : 'Pencarian ditunda'} · {baby.nickname}
+          {months != null && ` · ${months} bulan`}
+        </strong>
+        {allowed ? (
+          <>
+            <p>{months < 9 ? '2–3' : '3–4'} kali makan sehari.{' '}
+              {months < 9 ? 'Mulai dengan makanan lumat atau lembut.'
+                : months < 12 ? 'Tingkatkan tekstur bertahap, misalnya cincangan lembut.'
+                : 'Sesuaikan makanan keluarga dengan kemampuan anak. Tawarkan 1–2 selingan bergizi bila diinginkan.'}
+            </p>
+            <p>Berikan pangan beragam, sesuaikan tekstur agar mudah ditelan dan awasi saat makan.
+              Jika menyusui, lanjutkan hingga usia 2 tahun atau lebih.</p>
+          </>
+        ) : <p>{age?.message || 'Panduan usia belum tersedia. Muat ulang halaman atau periksa versi backend.'}</p>}
+        <a href="https://www.who.int/health-topics/complementary-feeding" target="_blank" rel="noreferrer">
+          Baca panduan WHO <ArrowUpRight size={14} />
+        </a>
+      </div>
+    </div>
+  )
+}
+
 function getAgeLabel(birthDate) {
   if (!birthDate) return 'Usia belum tersedia'
 
@@ -151,7 +184,8 @@ function getAgeLabel(birthDate) {
     today.getMonth() -
     birth.getMonth()
 
-  if (today.getDate() < birth.getDate()) months--
+  const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate()
+  if (today.getDate() < Math.min(birth.getDate(), lastDay)) months--
 
   if (months < 0) return 'Tanggal lahir belum valid'
 
@@ -512,7 +546,17 @@ function ParentDashboard({ user, onLogout }) {
   const [searchError, setSearchError] = useState('')
   const [hasSearched, setHasSearched] = useState(false)
   const [recommendationMessage, setRecommendationMessage] = useState('')
-  const [recommendationStatus, setRecommendationStatus] = useState('')
+  const searchVersion = useRef(0)
+
+  function chooseProfile(id) {
+    searchVersion.current++
+    setSelectedBabyId(id)
+    setSearchResults([])
+    setSearchError('')
+    setHasSearched(false)
+    setLoadingSearch(false)
+    setRecommendationMessage('')
+  }
 
 
   // ===================================================
@@ -822,7 +866,8 @@ function ParentDashboard({ user, onLogout }) {
   // ===================================================
 
   async function handleSearch() {
-    if (!candidateSearch.trim() || !selectedBabyId) return
+    if (!candidateSearch.trim() || !canSearch) return
+    const version = ++searchVersion.current
 
     setLoadingSearch(true)
     setSearchError('')
@@ -840,17 +885,18 @@ function ParentDashboard({ user, onLogout }) {
         `/recommendations/search?${params.toString()}`
       )
 
+      if (version !== searchVersion.current) return
       setSearchResults(
         readArray(data, ['candidates', 'results', 'items'])
       )
 
       setRecommendationMessage(data.message || '')
-      setRecommendationStatus(data.recommendation_status || '')
+
 
     } catch (error) {
-      setSearchError(error.message)
+      if (version === searchVersion.current) setSearchError(error.message)
     } finally {
-      setLoadingSearch(false)
+      if (version === searchVersion.current) setLoadingSearch(false)
     }
   }
 
@@ -871,6 +917,8 @@ function ParentDashboard({ user, onLogout }) {
     )
   }, [foods, foodSearch])
 
+
+  const canSearch = activeBaby?.mpasi_age?.can_continue === true
 
   const recommendedCandidates = searchResults.filter(
     item =>
@@ -1472,7 +1520,7 @@ function ParentDashboard({ user, onLogout }) {
                             className={`lb-baby-card ${isSelected ? 'selected' : ''}`}
                             key={profile.baby_id}
                             onClick={() =>
-                              setSelectedBabyId(String(profile.baby_id))
+                              chooseProfile(String(profile.baby_id))
                             }
                             whileHover={{ y: -4 }}
                             whileTap={{ scale: 0.985 }}
@@ -1901,7 +1949,7 @@ function ParentDashboard({ user, onLogout }) {
                               id="journalBaby"
                               value={selectedBabyId}
                               onChange={event => {
-                                setSelectedBabyId(event.target.value)
+                                chooseProfile(event.target.value)
                                 setSelectedIntroductionId('')
                                 setIntroductionMessage('')
                                 setResponseMessage('')
@@ -2538,10 +2586,7 @@ function ParentDashboard({ user, onLogout }) {
                             id="candidateBaby"
                             value={selectedBabyId}
                             onChange={event => {
-                              setSelectedBabyId(event.target.value)
-                              setSearchResults([])
-                              setHasSearched(false)
-                              setSearchError('')
+                              chooseProfile(event.target.value)
                             }}
                           >
                             {babyProfiles.map(profile => (
@@ -2556,54 +2601,58 @@ function ParentDashboard({ user, onLogout }) {
                         </div>
 
 
-                        <div className="lb-candidate-input-row">
+                        <AgeGuide baby={activeBaby} />
 
-                          <div className="lb-search-field">
-                            <Search size={20} />
+                        {canSearch && (
+                          <div className="lb-candidate-input-row">
 
-                            <input
-                              value={candidateSearch}
-                              onChange={event =>
-                                setCandidateSearch(event.target.value)
+                            <div className="lb-search-field">
+                              <Search size={20} />
+
+                              <input
+                                value={candidateSearch}
+                                onChange={event =>
+                                  setCandidateSearch(event.target.value)
+                                }
+                                onKeyDown={event => {
+                                  if (event.key === 'Enter') handleSearch()
+                                }}
+                                placeholder="Contoh: ikan, sayuran, sumber protein..."
+                                aria-label="Cari kandidat pangan"
+                              />
+
+                              {candidateSearch && (
+                                <button
+                                  onClick={() => setCandidateSearch('')}
+                                  aria-label="Hapus pencarian"
+                                >
+                                  <X size={16} />
+                                </button>
+                              )}
+
+                            </div>
+
+
+                            <button
+                              className="lb-button lb-button-primary"
+                              onClick={handleSearch}
+                              disabled={
+                                loadingSearch ||
+                                !candidateSearch.trim() ||
+                                !selectedBabyId
                               }
-                              onKeyDown={event => {
-                                if (event.key === 'Enter') handleSearch()
-                              }}
-                              placeholder="Contoh: ikan, sayuran, sumber protein..."
-                              aria-label="Cari kandidat pangan"
-                            />
+                            >
+                              {loadingSearch ? (
+                                <LoaderCircle className="lb-spin" size={17} />
+                              ) : (
+                                <Search size={17} />
+                              )}
 
-                            {candidateSearch && (
-                              <button
-                                onClick={() => setCandidateSearch('')}
-                                aria-label="Hapus pencarian"
-                              >
-                                <X size={16} />
-                              </button>
-                            )}
+                              Cari kandidat
+                            </button>
 
                           </div>
-
-
-                          <button
-                            className="lb-button lb-button-primary"
-                            onClick={handleSearch}
-                            disabled={
-                              loadingSearch ||
-                              !candidateSearch.trim() ||
-                              !selectedBabyId
-                            }
-                          >
-                            {loadingSearch ? (
-                              <LoaderCircle className="lb-spin" size={17} />
-                            ) : (
-                              <Search size={17} />
-                            )}
-
-                            Cari kandidat
-                          </button>
-
-                        </div>
+                        )}
 
                       </section>
 
@@ -2624,7 +2673,7 @@ function ParentDashboard({ user, onLogout }) {
                       )}
 
 
-                      {hasSearched && !loadingSearch && !searchError && (
+                      {canSearch && hasSearched && !loadingSearch && !searchError && (
 
                         <div className="lb-results-area">
 
@@ -2785,7 +2834,7 @@ function ParentDashboard({ user, onLogout }) {
                             <EmptyState
                               icon={Search}
                               title="Belum ada kandidat"
-                              description="Coba kata kunci lain atau periksa kembali riwayat pangan bayi."
+                              description={recommendationMessage || "Coba kata kunci lain atau periksa kembali riwayat pangan bayi."}
                             />
 
                           )}
