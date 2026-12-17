@@ -517,6 +517,7 @@ function ParentDashboard({ user, onLogout }) {
 
   // Candidate search
   const [candidateSearch, setCandidateSearch] = useState('')
+  const [hideSimilar, setHideSimilar] = useState(false)
   const [searchResults, setSearchResults] = useState([])
   const [loadingSearch, setLoadingSearch] = useState(false)
   const [searchError, setSearchError] = useState('')
@@ -562,6 +563,7 @@ function ParentDashboard({ user, onLogout }) {
   }
 
   function clearSearch() {
+    setHideSimilar(false)
     revealResults.current = false
     searchVersion.current++
     setSearchResults([])
@@ -905,7 +907,11 @@ function ParentDashboard({ user, onLogout }) {
   const saving = loadingIntroduction || loadingResponse
   const canSearch = inRange && !!history && !urgent && !saving && !loadingIntroductions
   const tolerated = history?.filter(row => row.status === 'tercatat_tanpa_reaksi') || []
-  const recommendedCandidates = searchResults.filter(item => item.eligible_for_recommendation === true)
+  const eligibleCandidates = searchResults.filter(item => item.eligible_for_recommendation === true)
+  const similarCandidates = eligibleCandidates.filter(item => item.similarity_warning === true)
+  const recommendedCandidates = hideSimilar
+    ? eligibleCandidates.filter(item => item.similarity_warning !== true)
+    : eligibleCandidates
 
   const warningCandidates = searchResults.filter(
     item => item.eligible_for_recommendation !== true
@@ -2540,7 +2546,7 @@ function ParentDashboard({ user, onLogout }) {
                               </span>
 
                               <h2>
-                                {searchResults.length} kandidat ditemukan
+                                {recommendedCandidates.length + warningCandidates.length} kandidat ditampilkan
                               </h2>
 
                               <p>
@@ -2577,6 +2583,27 @@ function ParentDashboard({ user, onLogout }) {
 
                           </div>
 
+
+                          {similarCandidates.length > 0 && (
+                            <section className="lb-nutrition-filter">
+                              <label>
+                                <input type="checkbox" checked={hideSimilar}
+                                  onChange={event => setHideSimilar(event.target.checked)} />
+                                Sembunyikan pangan dengan komposisi gizi mirip ({similarCandidates.length})
+                              </label>
+                              <p>
+                                Kemiripan gizi minimal 90% dengan {Array.from(new Set(
+                                  similarCandidates.flatMap(item => item.similarity_warning_references)
+                                )).join(', ')}. Filter variasi menu ini tidak menilai alergi atau reaktivitas silang.
+                              </p>
+                              {hideSimilar && (
+                                <p role="status">
+                                  Disembunyikan oleh filter: {similarCandidates.map(item => item.food_name).join(', ')}.
+                                  {!recommendedCandidates.length && ' Matikan filter untuk melihat kembali kandidat.'}
+                                </p>
+                              )}
+                            </section>
+                          )}
 
                           {recommendedCandidates.length > 0 && (
 

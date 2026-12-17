@@ -5300,3 +5300,32 @@ textarea:focus-visible {
   align-self: flex-start;
 }
 .lb-results-area, .lb-search-context + .lb-error-box { scroll-margin-top: 105px; }
+
+.lb-nutrition-filter {
+  margin: 20px 0;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: var(--lb-green-soft);
+  color: var(--lb-green-deep);
+}
+
+.lb-nutrition-filter label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lb-nutrition-filter input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--lb-green);
+}
+
+.lb-nutrition-filter p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
